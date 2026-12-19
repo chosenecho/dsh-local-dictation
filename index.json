@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Local Dictation for DSH",
+    "zh": "DSH 本地听写"
+  },
+  "plugins": [
+    {
+      "name": "dsh-local-dictation",
+      "title": {
+        "en": "Local Dictation",
+        "zh": "本地听写"
+      },
+      "description": {
+        "en": "Live Chinese and English dictation with local X-ASR. After you stop, the current DSH model edits the full transcript once.",
+        "zh": "用本机 X-ASR 实时听写中英文。停止后，当前会话模型一次整理整段文字，保留可编辑草稿。"
+      },
+      "author": "ChosenEcho",
+      "homepage": "https://github.com/ChosenEcho/dsh-local-dictation#readme",
+      "repository": {
+        "url": "https://github.com/ChosenEcho/dsh-local-dictation"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2IiBmaWxsPSJub25lIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ic2VhIiB4MT0iMTIiIHkxPSI2IiB4Mj0iODAiIHkyPSI4OSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjMDc4OTgxIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDc0QjY4Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHJ4PSIyNCIgZmlsbD0idXJsKCNzZWEpIi8+CiAgPHBhdGggZD0iTTIwIDQ2djhtMTQtMjJ2MzJtMTQtNDV2NTRtMTQtMzV2MTltMTQtMjd2MTAiIHN0cm9rZT0iI0Y1RkZGQyIgc3Ryb2tlLXdpZHRoPSI3IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJtNjEgNzMgNyA3IDE1LTIxIiBzdHJva2U9IiM3RkZCQzMiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797695015,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChosenEcho/dsh-local-dictation",
+            "commit": "494dae1e61291937fbe23316840c01ec1adf1700"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4 <0.4.0"
+          }
+        }
+      ]
+    }
+  ]
+}
