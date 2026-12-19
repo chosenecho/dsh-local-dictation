@@ -1,0 +1,40 @@
+{
+  "revision": "689ff18c584d29910da37b6fe904db0c1489c9d1",
+  "files": [
+    {
+      "rfilename": "deployment/models/chunk-160ms-model/decoder-160ms.onnx",
+      "blobId": "91e6e286fde9348df4b47d284f2d6af15f92885c",
+      "size": 11309084,
+      "lfs": {
+        "sha256": "3658368d274a5d5fd39a7ac20c46bed0ad9cfea1f0feddef30d5d89797c1f499",
+        "size": 11309084,
+        "pointerSize": 133
+      }
+    },
+    {
+      "rfilename": "deployment/models/chunk-160ms-model/encoder-160ms.onnx",
+      "blobId": "85cc151d34b4d6546bb6f3287063bba562caa16e",
+      "size": 592967053,
+      "lfs": {
+        "sha256": "821a1dfb9027915ca014080abfa658346be0e2d0bf8b2027f0b6dd29fffe0c4b",
+        "size": 592967053,
+        "pointerSize": 134
+      }
+    },
+    {
+      "rfilename": "deployment/models/chunk-160ms-model/joiner-160ms.onnx",
+      "blobId": "b6c76392a51350ff3777de2b2fb659a3ca5354e2",
+      "size": 10260467,
+      "lfs": {
+        "sha256": "03781c98165a2385024c9cecdd2b6b13310d81db23a62c7da420782c2915cf81",
+        "size": 10260467,
+        "pointerSize": 133
+      }
+    },
+    {
+      "rfilename": "deployment/models/chunk-160ms-model/tokens.txt",
+      "blobId": "8ab5e8e441ec0c2028fa05b200ad1514d19b134e",
+      "size": 58806
+    }
+  ]
+}

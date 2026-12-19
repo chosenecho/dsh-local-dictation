@@ -1,0 +1,69 @@
+/** Browser resamples the MediaStreamSource to the context clock before the worklet. */
+function install(){
+ class Frames extends AudioWorkletProcessor {
+  pcm=new Int16Array(160)
+  used=0
+  closed=false
+  constructor(){
+   super()
+   this.port.onmessage=()=>{
+    this.closed=true
+    if(this.used)this.port.postMessage(this.pcm.slice(0,this.used))
+    this.port.postMessage(null)
+   }
+  }
+  process(inputs){
+   if(this.closed)return false
+   const mono=inputs[0]?.[0]
+   if(mono)for(const n of mono){
+    this.pcm[this.used++]=Math.round(Math.max(-32768,Math.min(32767,n*32768)))
+    if(this.used===160){this.port.postMessage(this.pcm);this.used=0}
+   }
+   return true
+  }
+ }
+ registerProcessor('dsh-pcm',Frames)
+}
+
+export async function capture(signal,send,fail){
+ const audio=new AudioContext({sampleRate:16000})
+ let input,node,timer,closed=false,stopping=false
+ const release=()=>{
+  if(closed)return
+  closed=true
+  clearTimeout(timer)
+  input?.getTracks().forEach(t=>t.stop())
+  node?.disconnect()
+  node?.port.close()
+  void audio.close().catch(()=>{})
+ }
+ signal.addEventListener('abort',release,{once:true})
+ try{
+  const url=URL.createObjectURL(new Blob(['('+install.toString()+')()'],{type:'text/javascript'}))
+  try{await audio.audioWorklet.addModule(url)}finally{URL.revokeObjectURL(url)}
+  signal.throwIfAborted()
+  input=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+  if(closed){input.getTracks().forEach(t=>t.stop());signal.throwIfAborted()}
+  input.getAudioTracks()[0].onended=()=>{if(!closed&&!stopping)fail('麦克风已断开')}
+  node=new AudioWorkletNode(audio,'dsh-pcm',{channelCountMode:'explicit',channelCount:1})
+  node.onprocessorerror=()=>fail('采集处理失败')
+  node.port.onmessage=({data})=>{
+   if(closed)return
+   try{
+    if(data===null){release();send(null)}
+    else send(btoa(String.fromCharCode(...new Uint8Array(data.buffer))))
+   }catch{fail('听写传输中断')}
+  }
+  const source=audio.createMediaStreamSource(input)
+  source.connect(node).connect(audio.destination)
+  await audio.resume()
+  signal.throwIfAborted()
+  return ()=>{
+   stopping=true
+   source.disconnect()
+   input.getTracks().forEach(t=>t.stop())
+   node.port.postMessage('flush')
+   timer=setTimeout(()=>fail('录音收尾超时'),1500)
+  }
+ }catch(e){release();throw e}
+}

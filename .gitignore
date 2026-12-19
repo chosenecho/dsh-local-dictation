@@ -1,0 +1,32 @@
+# Local models, runtime and downloaded data
+node_modules/
+models/
+.runtime/
+*.onnx
+*.onnx.data
+*.part
+*.tgz
+*.log
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+# Local recordings, private notes and desktop experiments
+*.wav
+*.pcm
+*.flac
+*.mp3
+*.m4a
+*.webm
+research/
+docs/
+tests/evidence/
+tests/*.py
+tests/asr.mjs
+launch.py
+start-local.cmd
+__pycache__/
+.DS_Store
+.vscode/
+.idea/

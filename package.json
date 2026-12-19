@@ -1,0 +1,105 @@
+{
+  "name": "dsh-local-dictation",
+  "version": "0.1.0",
+  "description": "Live Chinese and English dictation with local X-ASR. After you stop, the current DSH model edits the full transcript once.",
+  "author": "ChosenEcho",
+  "license": "MIT",
+  "homepage": "https://github.com/ChosenEcho/dsh-local-dictation#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChosenEcho/dsh-local-dictation.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ChosenEcho/dsh-local-dictation/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dictation",
+    "speech-to-text",
+    "x-asr",
+    "sherpa-onnx"
+  ],
+  "icon": "./icon.svg",
+  "engines": {
+    "node": ">=24",
+    "dsh": ">=0.3.0-rc.4 <0.4.0"
+  },
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "main": "./index.mjs",
+  "type": "module",
+  "exports": {
+    ".": "./index.mjs",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "platforms": [
+        "win32"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/audio-sender.test.mjs",
+    "test:asr": "node --test tests/asr.test.mjs tests/resident.test.mjs"
+  },
+  "dependencies": {
+    "@ozymandiasthegreat/vad": "2.0.7",
+    "sherpa-onnx-node": "1.13.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.4",
+    "zod": "4.6.6",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.4"
+  },
+  "files": [
+    "client.js",
+    "index.mjs",
+    "host/*.mjs",
+    "host/model.json",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.4",
+    "zod": "4.6.6",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.4"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-typert-protocol": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-llm": {
+      "optional": true
+    }
+  }
+}
