@@ -20,7 +20,11 @@ models/
 *.m4a
 *.webm
 research/
-docs/
+# Publish only the maintained documentation, not drafts or screenshots.
+/docs/*
+!/docs/PRD.md
+!/docs/ARCHITECTURE.md
+!/docs/MAINTENANCE.md
 tests/evidence/
 tests/*.py
 tests/asr.mjs
