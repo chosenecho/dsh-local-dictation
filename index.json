@@ -12,8 +12,8 @@
         "zh": "本地听写"
       },
       "description": {
-        "en": "Live Chinese and English dictation with local X-ASR. After you stop, the current DSH model edits the full transcript once.",
-        "zh": "用本机 X-ASR 实时听写中英文。停止后，当前会话模型一次整理整段文字，保留可编辑草稿。"
+        "en": "Dictate in Chinese or English. Your chat model cleans up the text when you stop.",
+        "zh": "中英文实时转写，结束听写后自动整理。"
       },
       "author": "ChosenEcho",
       "homepage": "https://github.com/ChosenEcho/dsh-local-dictation#readme",
@@ -22,6 +22,18 @@
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2IiBmaWxsPSJub25lIj4KICA8dGl0bGU+5pys5Zyw5ZCs5YaZIMK3IExvY2FsIERpY3RhdGlvbjwvdGl0bGU+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InZvaWNlIiB4MT0iMjYiIHkxPSIyMiIgeDI9IjY2IiB5Mj0iODAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzUwNTNGRiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0NjVDRkYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImxldmVsIiB4MT0iNDYiIHkxPSIyMiIgeDI9IjQ2IiB5Mj0iNTAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzAwRTNBOSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwMENBQkUiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxnIHN0cm9rZT0idXJsKCN2b2ljZSkiIHN0cm9rZS13aWR0aD0iNC40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgPHBhdGggZD0iTTE2IDQ0YTMwIDMwIDAgMCAwIDYwIDBNNDYgNzR2MTNNMzIgODdoMjgiLz4KICAgIDxyZWN0IHg9IjI3IiB5PSI5IiB3aWR0aD0iMzgiIGhlaWdodD0iNTQiIHJ4PSIxOSIvPgogICAgPHBhdGggc3Ryb2tlPSJ1cmwoI2xldmVsKSIgZD0iTTM3IDMzdjhtOS0xN3YyNG05LTE5djE0Ii8+CiAgICA8cGF0aCBzdHJva2U9IiNGRjc4NjMiIGQ9Im03MiAxNiA0LThtMyAxNiA5LTQiLz4KICA8L2c+Cjwvc3ZnPgo=",
       "versions": [
+        {
+          "version": "0.2.2",
+          "publishTimestamp": 1798202044,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChosenEcho/dsh-local-dictation",
+            "commit": "308ea1bd44e53983595451f2c219735d8e3f0936"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4 <0.4.0"
+          }
+        },
         {
           "version": "0.2.1",
           "publishTimestamp": 1798184939,
