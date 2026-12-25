@@ -23,14 +23,16 @@ https://raw.githubusercontent.com/ChosenEcho/dsh-local-dictation/main/index.json
 You can also install a specific version by entering this Git URL in the DSH plugin installer.
 
 ```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.2.1
+git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.2.2
 ```
 
 **On first use**, click the microphone and follow the prompt to download [X-ASR-zh-en](https://huggingface.co/GilgameshWind/X-ASR-zh-en) (about **615 MB**). Once verification finishes, click the microphone again and grant microphone access when prompted. Installing dependencies and downloading the model require an internet connection. Transcription works offline after setup.
 
 ## Usage
 
-The plugin explains where text goes before recording, shows a live level meter and timer, and distinguishes final transcription from editing. After two seconds of editing, choose **使用原文** to keep the transcript. Esc discards the current dictation. Transcription-only sessions skip editing. Fully quit DSH, including its tray process, and reopen it to load protocol v5 on both sides.
+Transcription alone starts immediately. For automatic editing, confirm once per provider and model. The plugin remembers your choice across restarts. If you need to download the speech model, you can confirm editing in the same step.
+
+After two seconds of editing, choose **使用原文** to keep the transcript. Esc discards the current dictation.
 
 | Action | What happens in the input box |
 | --- | --- |

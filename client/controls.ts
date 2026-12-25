@@ -93,23 +93,24 @@ function Meter({meter}){
 }
 
 function Panel({anchor,setup,dismiss,confirm}){
- const {kind,privacy,mb,left,total,resume}=setup
+ const {kind,model,mb,left,total,resume}=setup
  const busy=kind==='download',consent=kind==='consent'
- const title=busy?'正在下载语音模型':consent?'开始本地听写':'准备本地语音识别'
+ const title=busy?'正在下载语音模型':consent?'自动整理听写内容':'下载离线语音模型'
+ const privacy=model&&('录音不上传。停止后，转写全文和上下文会发给 '+model+' 整理。远程调用可能计费，发送后无法撤回。')
+ const action=resume?'继续下载':'下载模型'
  const detail=(name,value)=>h('div',{className:'ds-detail'},name,h('span',null,value))
  const progress=total?Math.max(0,1-left/total):undefined
  return h(Popup,{anchor,panel:kind,title,dismiss},
   h('strong',null,title),
   busy?h('div',null,h('progress',{value:progress,max:1}),
-   total?detail(left?'已下载 '+Math.floor((total-left)/1e6)+' / '+Math.ceil(total/1e6)+' MB':'正在校验',Math.floor(progress*100)+'%'):'正在准备',
-   h('p',null,'中断后可以继续下载。')):
+   total?detail(left?Math.floor((total-left)/1e6)+' / '+Math.ceil(total/1e6)+' MB':'正在校验',Math.floor(progress*100)+'%'):'正在准备'):
   consent?h('p',null,privacy):h('div',null,
-   h('p',null,'下载 X-ASR 后可在本机离线识别中文、英语和中英混合口述。'),
-   detail('本次下载','约 '+mb+' MB'),detail('可用空间','至少 '+mb+' MB'),
-   detail('模型来源','Hugging Face / GilgameshWind'),h('small',null,privacy)),
+   h('p',null,'X-ASR 支持中英文混合听写。'),
+   detail(resume?'剩余下载':'下载大小','约 '+mb+' MB'),
+   detail('来源','Hugging Face / GilgameshWind'),privacy&&h('small',null,privacy)),
   h('div',{className:'ds-buttons'},
    h('button',{type:'button',onClick:dismiss},busy?'取消':'稍后'),
-   !busy&&h('button',{type:'button',className:'ds-confirm',onClick:confirm},consent?'开始听写':resume?'继续下载':'下载模型')))
+   !busy&&h('button',{type:'button',className:'ds-confirm',onClick:confirm},consent?'开始听写':model?(resume?'续传并启用整理':'下载并启用整理'):action)))
 }
 
 export function Controls({anchor,status,error,toggle,dismiss,locked,shortcut,setup,confirm,meter,mode,original,onActiveChange}){

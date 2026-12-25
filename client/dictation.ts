@@ -2,7 +2,17 @@ import {Session} from './session.mjs'
 import {audioSender} from './audio-sender.mjs'
 import {Controls,installStyle} from './controls'
 const desktop=location.protocol==='dsh-app:' && location.host==='app'
-const privacy=model=>model?'音频仅在本机识别。停止后，本次完整转写和必要语境交给 '+model+' 整理。使用远程模型时文字会发往远程，可能产生用量。取消无法收回已发送的文字。':'当前模型不可用，仅本地转写'
+// Bump the scope if the data shared for editing changes.
+const approvalKey=(provider,model)=>'dsh-local-dictation:editing:v1:'+JSON.stringify([provider,model])
+const temporaryApprovals=new Set<string>()
+function approved(key:string){
+ try{return localStorage.getItem(key)==='1'||temporaryApprovals.has(key)}
+ catch{return temporaryApprovals.has(key)}
+}
+function remember(key:string){
+ try{localStorage.setItem(key,'1')}
+ catch{temporaryApprovals.add(key)}
+}
 function local(signal,action='check'){
  return fetch('/dictation/local',{method:'POST',signal,redirect:'error',headers:{'X-Dictation-Client':desktop?'desktop':'web','X-Dictation-Model':action}})
 }
@@ -33,7 +43,7 @@ export async function apply(ctx){
  await ctx.inject(['remote.dictation','slots','shortcuts','modelDirectories'],ctx=>{
   const name='conversation.input.activity'
   const buttons=new Set()
-  let active=null,held=false,approved=null
+  let active=null,held=false
   const key=e=>{
    if(e.key==='Enter'&&held&&e.repeat){e.preventDefault();e.stopImmediatePropagation()}
   }
@@ -78,12 +88,13 @@ export async function apply(ctx){
    }
    function confirm(){
     if(locked||phase!=='plain'||active)return
-    approved=setup.destination
     prepare(null)
-    if(setup.kind==='consent')toggle(setup.span)
-    else download()
+    if(setup.kind==='consent'){
+     remember(setup.destination)
+     toggle(setup.span)
+    }else download(setup.destination)
    }
-   async function download(){
+   async function download(destination){
     if(active||current.current)return
     const ctrl=new AbortController(),signal=ctrl.signal
     function finish(_undo=false,msg='',unmount=false){
@@ -105,8 +116,11 @@ export async function apply(ctx){
       for(const line of lines){
        const data=JSON.parse(line)
        if(data.failed)throw Error()
-       if(data.done)return finish(false,'模型已就绪，点击麦克风开始听写')
        if(signal.aborted)return
+       if(data.done){
+        if(destination)remember(destination)
+        return finish(false,'模型已就绪')
+       }
        prepare({kind:'download',left:data.left,total:data.total})
       }
      }
@@ -185,11 +199,13 @@ export async function apply(ctx){
      }
      const route=selected()
      const provider=route?.provider??'',model=route?.model??''
-     const destination=JSON.stringify([provider,model])
-     if(res.status===428||approved!==destination){
+     const destination=route?approvalKey(provider,model):null
+     const needsConsent=destination&&!approved(destination)
+     if(res.status===428||needsConsent){
       r.finish()
       prepare({kind:res.status===428?'install':'consent',mb:Math.ceil(Number(ticket)/1e6),
-        resume:res.headers.get('X-Dictation-Resume')==='1',destination,span:insertion,privacy:privacy(model&&provider+' / '+model)})
+        resume:res.headers.get('X-Dictation-Resume')==='1',span:insertion,
+        destination:needsConsent?destination:null,model:needsConsent?provider+' / '+model:null})
       return
      }
      editor.focus({preventScroll:true})

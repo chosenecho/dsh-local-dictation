@@ -1,5 +1,13 @@
 # 更新记录
 
+## [0.2.2](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.2.2) · 2026-12-25
+
+### 改进与修复
+
+- 修复重启后重复询问的问题。同一提供方和模型只需确认一次，切回已确认的模型可直接听写。
+- 仅在本机转写时跳过整理确认。首次下载语音模型时可一并启用整理，取消或下载失败不会记住选择。
+- 精简插件介绍、下载面板和就绪提示。
+
 ## [0.2.1](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.2.1) · 2026-12-25
 
 ### 图标更新

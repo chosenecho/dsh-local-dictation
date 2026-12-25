@@ -125,10 +125,23 @@ try:
   shot('idle')
   x=btn.bounding_box()['x']
   btn.click()
-  page.locator('.ds-confirm').wait_for()
+  panel=page.locator('.ds-popup[data-panel]')
+  approval='dsh-local-dictation:editing:v1:["lab","lab-only"]'
+  def remembered():
+   return page.evaluate("key=>localStorage.getItem(key)",approval)
+  if '--local' not in sys.argv:
+   panel.wait_for()
+   assert 'lab / lab-only' in panel.inner_text()
+   page.screenshot(path=lab/'consent.png')
+   panel.get_by_text('稍后',exact=True).click()
+   assert not remembered()
+   seed()
+   page.keyboard.press('Control+Shift+m')
+   page.locator('.ds-confirm').click()
   assert '++' not in btn.get_attribute('aria-description')
-  page.locator('.ds-confirm').click()
   state('listening')
+  assert not panel.count()
+  assert remembered()==(None if '--local' in sys.argv else '1')
   page.wait_for_timeout(3500)
   shot('listening')
   print('listening',len(dim()),'characters',page.locator('time').last.inner_text(),flush=True)
@@ -202,6 +215,18 @@ try:
   manual=ed.inner_text()
   page.wait_for_timeout(500)
   assert '手改' in manual and ed.inner_text()==manual and not dim()
+  # Reload creates a fresh plugin instance. Starting again must skip the panel.
+  page.reload()
+  btn.wait_for(timeout=35000)
+  page.wait_for_timeout(1500)
+  if intro.count():intro.get_by_role('button').first.click()
+  seed()
+  start()
+  assert not panel.count()
+  if '--local' not in sys.argv:assert '仅转写' not in page.locator('.ds-voice').inner_text()
+  page.keyboard.press('Escape')
+  state('idle')
+  print('restart OK',flush=True)
   # Only the error and setup cases stub browser APIs. The earlier sessions
   # run through the actual audio worklet, local endpoint, worker and DSH.
   page.evaluate("""()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('denied','NotAllowedError')}}""")
@@ -211,9 +236,11 @@ try:
   page.mouse.move(0,0)
   btn.hover()
   assert '未授权' not in page.locator('.ds-popup').inner_text()
+  page.evaluate("key=>localStorage.removeItem(key)",approval)
   page.route('**/dictation/local',lambda route:route.fulfill(status=428,body='615000000'),times=1)
   btn.click()
-  page.get_by_text('下载模型',exact=True).wait_for()
+  install=page.get_by_text('下载模型' if '--local' in sys.argv else '下载并启用整理',exact=True)
+  install.wait_for()
   page.screenshot(path=lab/'setup.png')
   page.evaluate("""()=>{
    const previous=window.fetch
@@ -226,17 +253,20 @@ try:
     }}))
    }
   }""")
-  page.get_by_text('下载模型',exact=True).click()
+  install.click()
   page.get_by_text('51%',exact=True).wait_for()
   page.get_by_text('取消',exact=True).click()
   state('idle')
+  assert not remembered()
   page.route('**/dictation/local',lambda route:route.fulfill(status=428,headers={'X-Dictation-Resume':'1'},body='300000000'),times=1)
   btn.click()
-  page.get_by_text('继续下载',exact=True).wait_for()
+  resume=page.get_by_text('继续下载' if '--local' in sys.argv else '续传并启用整理',exact=True)
+  resume.wait_for()
   page.route('**/dictation/local',lambda route:route.fulfill(status=200,body='{"total":615000000,"left":300000000}\n{"done":true}\n'),times=1)
-  page.get_by_text('继续下载',exact=True).click()
-  page.get_by_text('模型已就绪，点击麦克风开始听写',exact=True).wait_for()
+  resume.click()
+  page.get_by_text('模型已就绪',exact=True).wait_for()
   state('idle')
+  assert remembered()==(None if '--local' in sys.argv else '1')
   assert not errors,errors
   print('PASS',len(requests))
 finally:

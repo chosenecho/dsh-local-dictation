@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "本地听写",
-    "description": "用本机 X-ASR 实时听写中英文。停止后，当前会话模型一次整理整段文字，保留可编辑草稿。",
+    "description": "中英文实时转写，结束听写后自动整理。",
     "detail": "README.md"
   }
 }

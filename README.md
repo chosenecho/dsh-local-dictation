@@ -6,7 +6,7 @@
 
 支持 **Windows x64**，已在 DSH 桌面端 `0.3.0-rc.4` 上试用。可听写普通话、英语和中英混合内容，插件控件使用中文。
 
-**项目文档**　[产品需求](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/PRD.md) · [UI 交互规范（v0.2.1）](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/UI.md) · [架构与技术决策](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/ARCHITECTURE.md) · [开发与排障](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/MAINTENANCE.md)
+**项目文档**　[产品需求](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/PRD.md) · [UI 交互规范（v0.2.2）](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/UI.md) · [架构与技术决策](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/ARCHITECTURE.md) · [开发与排障](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/MAINTENANCE.md)
 
 ## 安装
 
@@ -23,14 +23,16 @@ https://raw.githubusercontent.com/ChosenEcho/dsh-local-dictation/main/index.json
 也可以在 DSH 的插件安装入口使用 Git 地址安装指定版本。
 
 ```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.2.1
+git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.2.2
 ```
 
-**首次使用**时点击麦克风，按提示下载约 **615 MB** 的 [X-ASR-zh-en](https://huggingface.co/GilgameshWind/X-ASR-zh-en) 模型。校验完成后再次点击麦克风，确认文字去向并按系统提示授权。安装依赖和下载模型需要联网，之后可离线转写。
+**首次使用**时点击麦克风，按提示下载约 **615 MB** 的 [X-ASR-zh-en](https://huggingface.co/GilgameshWind/X-ASR-zh-en) 模型。模型就绪后再次点击麦克风，按系统提示授权。安装依赖和下载模型需要联网，之后可离线转写。
 
 ## 使用
 
-首次开麦前会说明文字去向。录音时可查看音量条和计时，停止后依次收尾、整理。整理超过 2 秒可选「使用原文」保留整段转写，Esc 则撤回本轮听写。仅转写时跳过整理。更新后请完全退出 DSH（含托盘）再打开，使客户端和 Host 同时加载协议 v5。
+仅转写时直接开始。使用会话模型整理时，同一提供方和模型只需确认一次，重启后仍然有效。若需下载语音模型，可在下载时一并确认。
+
+整理超过 2 秒可选「使用原文」保留整段转写。按 Esc 可撤回本轮听写。
 
 | 操作 | 输入框中的变化 |
 | --- | --- |

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Local Dictation",
-    "description": "Live Chinese and English dictation with local X-ASR. After you stop, the current DSH model edits the full transcript once.",
+    "description": "Dictate in Chinese or English. Your chat model cleans up the text when you stop.",
     "detail": "README.en.md"
   }
 }
