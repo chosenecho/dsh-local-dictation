@@ -24,9 +24,16 @@ export async function missing(repair=false,signal){
  }
  return bytes
 }
+export async function hasPartial(){
+ for(const f of manifest.files){
+  const offset=await size(path(f)+'.part')
+  if(offset>0&&offset<f.size)return true
+ }
+ return false
+}
 export async function download(res,signal){
  const send=value=>res.write(JSON.stringify(value)+'\n')
- const total=await missing(true,signal)
+ let total=await missing(true,signal)
  let left=total,last=0
  await mkdir(dir,{recursive:true})
  for(const f of manifest.files){
@@ -36,7 +43,7 @@ export async function download(res,signal){
   if(offset>=f.size)offset=0
   const url='https://huggingface.co/GilgameshWind/X-ASR-zh-en/resolve/'+manifest.revision+'/'+f.rfilename+'?download=true'
   const response=await fetch(url,{signal,headers:{Range:'bytes='+offset+'-'}})
-  if(response.status===200){left+=offset;offset=0}
+  if(response.status===200){left+=offset;total+=offset;offset=0}
   else if(response.status!==206||!response.headers.get('content-range')?.startsWith('bytes '+offset+'-'))throw Error('download')
   const out=await open(tmp,offset?'a':'w')
   try{

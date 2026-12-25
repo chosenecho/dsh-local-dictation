@@ -23,10 +23,12 @@ research/
 # Publish only the maintained documentation, not drafts or screenshots.
 /docs/*
 !/docs/PRD.md
+!/docs/UI.md
 !/docs/ARCHITECTURE.md
 !/docs/MAINTENANCE.md
 tests/evidence/
 tests/*.py
+!tests/harness.py
 tests/asr.mjs
 launch.py
 start-local.cmd

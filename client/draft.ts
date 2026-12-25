@@ -15,8 +15,8 @@ function projection(editor){
  return {text,leaves}
 }
 
-export function makeDraft(editor,actions){
- const span=actions.captureInsertion()
+export function makeDraft(editor,actions,span=actions.captureInsertion()){
+ if(span.draftRev!==actions.captureInsertion().draftRev)throw Error('草稿已变化，请重新开始听写')
  const {start,end}=span
  const initial=projection(editor).text
  const original=initial.slice(start,end)
@@ -27,7 +27,7 @@ export function makeDraft(editor,actions){
  let length=0,committed=false
  const key='dsh-dictation-'+crypto.randomUUID()
  const style=document.createElement('style')
- style.textContent='::highlight('+key+'){color:color-mix(in srgb, '+getComputedStyle(editor).color+' 60%,transparent)}'
+ style.textContent='::highlight('+key+'){color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 60%,transparent)}'
  document.head.append(style)
  function paint(){
   CSS.highlights.delete(key)
@@ -69,6 +69,8 @@ export function makeDraft(editor,actions){
    write(text,from,dirty?from+prev.length:end)
    parts.set(segment,text)
    length+=text.length-prev.length
+   // A synchronous editor update already queued a mutation. Paint it once.
+   observer.takeRecords()
    paint()
   },
   commitAll({text}){
@@ -82,7 +84,21 @@ export function makeDraft(editor,actions){
    paint()
   },
   close(undo){
-   try{if(undo&&dirty)write(original,start,start+length)}
+   try{
+    if(undo&&dirty)write(original,start,start+length)
+    if(undo&&original){
+     checkRange()
+     const restore=()=>{
+      if(!editor.isConnected||actions.captureInsertion().draftRev!==revision)return
+      const {text,leaves}=projection(editor)
+      if(text!==initial)return
+      const first=leaves.find(({node,at})=>at<=start&&start<at+node.length)
+      const last=leaves.find(({node,at})=>at<end&&end<=at+node.length)
+      if(first&&last)window.getSelection()?.setBaseAndExtent(first.node,start-first.at,last.node,end-last.at)
+     }
+     queueMicrotask(restore)
+    }
+   }
    finally{closed=true;observer.disconnect();CSS.highlights.delete(key);style.remove()}
   }
  }

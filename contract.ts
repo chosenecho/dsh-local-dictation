@@ -5,7 +5,7 @@ function codec(name,schema){
   return {mode:'strict',typeSymbol:id+'#'+name,create:()=>schema}
 }
 // Both ends run on this device. Budget starts at the user's stop action.
-export const protocol=4
+export const protocol=5
 export const stopBudget=15000
 export const writeReserve=3000
 const arg=codec('sessionId',z.string().min(1).max(256))
@@ -18,6 +18,7 @@ export const remote=createTypertRemoteInfo({package:id,methods:{
     uplink:{codec:codec('frame',z.union([
       z.object({stoppingAt:z.number().int().positive()}),
       z.object({audioEnd:z.literal(true)}),
+      z.object({useOriginal:z.literal(true)}),
       z.object({routeAvailable:z.boolean()}),
       z.object({provider:z.string().max(256),model:z.string().max(256),context:z.string().max(800)}),z.object({seq:z.number().int().positive(),pcm:z.string().min(4).max(428)})]) )},
     result:codec('event',z.discriminatedUnion('type',[
@@ -25,7 +26,8 @@ export const remote=createTypertRemoteInfo({package:id,methods:{
       z.object({type:z.literal('ack'),seq:z.number()}),
       z.object({type:z.literal('partial'),segment:z.number(),rev:z.number(),text:z.string()}),
       // One commit covers the entire recording, never an individual ASR segment.
-      z.object({type:z.literal('commit'),rev:z.number(),text:z.string().min(1),fallback:z.boolean()}),
+      z.object({type:z.literal('polishing'),raw:z.string().min(1)}),
+      z.object({type:z.literal('commit'),rev:z.number(),text:z.string().min(1),reason:z.enum(['polished','local','original','fallback'])}),
       z.object({type:z.literal('done')}),
       z.object({type:z.literal('error')})
     ]))

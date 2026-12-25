@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-dictation",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Live Chinese and English dictation with local X-ASR. After you stop, the current DSH model edits the full transcript once.",
   "author": "ChosenEcho",
   "license": "MIT",
@@ -59,7 +59,8 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/audio-sender.test.mjs",
+    "test": "node --test tests/audio-sender.test.mjs tests/session.test.mjs",
+    "test:harness": "python tests/harness.py",
     "test:asr": "node --test tests/asr.test.mjs tests/resident.test.mjs"
   },
   "dependencies": {

@@ -1,4 +1,4 @@
-import {missing,download} from './setup'
+import {missing,download,hasPartial} from './setup'
 import {polish} from './cleanup'
 import {Resident} from './resident.mjs'
 import {randomUUID} from 'node:crypto'
@@ -41,7 +41,7 @@ export default class Dictation extends TypertRemoteService {
         return
       }
       const bytes=await missing(state.repair)
-      if(bytes)return res.writeHead(428).end(String(bytes))
+      if(bytes)return res.writeHead(428,{'X-Dictation-Resume':await hasPartial()?'1':'0'}).end(String(bytes))
       state.repair=false
       for(const [key,until] of state.tickets)if(until<Date.now())state.tickets.delete(key)
       if(state.tickets.size>=16)return res.writeHead(429).end()
@@ -79,12 +79,13 @@ async function* listen(ctx,state,inv,sid,signal){
     queue.push(e)
   }
   const failed=()=>publish({type:'error'})
-  function finalize(result?:string){
+  function finalize(result?:string,original=false){
     if(!active()||!drained)return
     clearTimeout(deadline)
     if(raw){
       const fallback=!result||!routeAvailable||performance.now()>=cutoff
-      publish({type:'commit',rev:++revision,text:fallback?raw:result,fallback})
+      const reason=original?'original':!selection.model?'local':fallback?'fallback':'polished'
+      publish({type:'commit',rev:++revision,text:fallback?raw:result,reason})
     }
     publish({type:'done'})
   }
@@ -116,7 +117,8 @@ async function* listen(ctx,state,inv,sid,signal){
     if(!raw.trim())raw=''
     if(!raw||!routeAvailable||performance.now()>=cutoff)return finalize()
     const cleanupSignal=AbortSignal.any([signal,cleanup.signal])
-    polish(ctx,sid,selection,raw,cleanupSignal).then(finalize,()=>finalize())
+    publish({type:'polishing',raw})
+    polish(ctx,sid,selection,raw,cleanupSignal).then(result=>finalize(result),()=>finalize())
   }
   const receive=e=>{
     if(e.id!==id||!active()||drained)return
@@ -163,6 +165,12 @@ async function* listen(ctx,state,inv,sid,signal){
         if('routeAvailable' in frame){
           routeAvailable=frame.routeAvailable&&!!(selection.model&&selection.provider)
           if(!routeAvailable)fallback()
+          continue
+        }
+        if('useOriginal' in frame){
+          if(!drained||!raw)throw Error('transcript unavailable')
+          cleanup.abort()
+          finalize(undefined,true)
           continue
         }
         if(audioEnded)throw Error('audio already closed')
