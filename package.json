@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-dictation",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Live Chinese and English dictation with local X-ASR. After you stop, the current DSH model edits the full transcript once.",
   "author": "ChosenEcho",
   "license": "MIT",

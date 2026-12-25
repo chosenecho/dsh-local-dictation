@@ -23,7 +23,7 @@ https://raw.githubusercontent.com/ChosenEcho/dsh-local-dictation/main/index.json
 You can also install a specific version by entering this Git URL in the DSH plugin installer.
 
 ```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.2.0
+git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.2.1
 ```
 
 **On first use**, click the microphone and follow the prompt to download [X-ASR-zh-en](https://huggingface.co/GilgameshWind/X-ASR-zh-en) (about **615 MB**). Once verification finishes, click the microphone again and grant microphone access when prompted. Installing dependencies and downloading the model require an internet connection. Transcription works offline after setup.

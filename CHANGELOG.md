@@ -1,5 +1,12 @@
 # 更新记录
 
+## [0.2.1](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.2.1) · 2026-12-25
+
+### 图标更新
+
+- 本地听写换用「一起」系列的透明底麦克风图标，配以薄荷绿音量条和珊瑚橙点缀，适配浅色与深色背景。
+- 同步更新独立插件索引和「一起试试」索引中的图标。听写功能、模型和配置保持不变。
+
 ## [0.2.0](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.2.0) · 2026-12-25
 
 ### 新增
