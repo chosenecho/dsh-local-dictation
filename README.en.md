@@ -14,6 +14,10 @@ Dictate in DeepSeek Harness (DSH), see the transcript appear locally, and let yo
 2. Say “Use Python… actually, let's use Rust. Don't change any files yet.” Pause and watch the translucent text stay in the draft.
 3. Click again or press `Enter` in the input box to stop. One possible refined draft is “Let's use Rust. Don't change any files yet.” When the text returns to its normal color, review and send it yourself.
 
+[Book club demo in Chinese](https://github.com/ChosenEcho/try-together/blob/main/document/showcase/README.md#一起听写) · [Download the 21-second demo](https://raw.githubusercontent.com/ChosenEcho/try-together/main/document/showcase/voice.mp4)　Synthetic speech, local ASR and scripted replies.
+
+[![Live transcription in the composer](https://raw.githubusercontent.com/ChosenEcho/try-together/main/document/showcase/voice-text.png)](https://github.com/ChosenEcho/try-together/blob/main/document/showcase/README.md#一起听写)
+
 <a id="installation"></a>
 
 ## Install and upgrade

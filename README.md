@@ -12,6 +12,10 @@
 2. 说“先用 Python……不对，还是用 Rust 吧。先别改文件。”停顿时半透明的转写仍留在输入框里。
 3. 再点麦克风或在输入框按 `Enter` 停止。整理后的草稿可能是“还是用 Rust 吧。先别改文件。”等文字恢复正文颜色，核对后自行发送。
 
+[周末读书会实机示例](https://github.com/ChosenEcho/try-together/blob/main/document/showcase/README.md#一起听写) · [下载 21 秒演示](https://raw.githubusercontent.com/ChosenEcho/try-together/main/document/showcase/voice.mp4)　合成语音，本机识别，脚本整理。
+
+[![一起听写 · 本地识别口述](https://raw.githubusercontent.com/ChosenEcho/try-together/main/document/showcase/voice-text.png)](https://github.com/ChosenEcho/try-together/blob/main/document/showcase/README.md#一起听写)
+
 <a id="安装"></a>
 
 ## 安装与升级
