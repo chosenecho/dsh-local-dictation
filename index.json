@@ -12,26 +12,57 @@
   },
   "plugins": [
     {
-      "name": "dsh-local-dictation",
+      "name": "dsh-voice-input-together",
       "title": {
-        "en": "Local Dictation",
-        "zh": "本地听写",
-        "ja": "ローカル音声入力",
-        "es": "Dictado local",
-        "fr": "Dictée locale",
-        "de": "Lokales Diktat",
-        "ru": "Локальная диктовка",
-        "pt": "Ditado local"
+        "de": "Gemeinsam diktieren",
+        "en": "Dictate Together",
+        "es": "Dictar juntos",
+        "fr": "Dicter ensemble",
+        "ja": "一緒に音声入力",
+        "pt": "Ditar juntos",
+        "ru": "Диктуем вместе",
+        "zh": "一起听写"
       },
       "description": {
+        "de": "Diktiere auf Chinesisch oder Englisch. Nach dem Stoppen überarbeitet das Chatmodell den Text.",
         "en": "Dictate in Chinese or English. Your chat model cleans up the text when you stop.",
-        "zh": "中英文实时转写，结束听写后自动整理。",
-        "ja": "中国語と英語をリアルタイムで文字起こしし、停止後に会話モデルが文章を整えます。",
         "es": "Dicta en chino o inglés. Al parar, el modelo del chat revisa el texto.",
         "fr": "Dictez en chinois ou en anglais. À l’arrêt, le modèle de la conversation révise le texte.",
-        "de": "Diktiere auf Chinesisch oder Englisch. Nach dem Stoppen überarbeitet das Chatmodell den Text.",
+        "ja": "中国語と英語をリアルタイムで文字起こしし、停止後に会話モデルが文章を整えます。",
+        "pt": "Dite em chinês ou inglês. Ao parar, o modelo da conversa revisa o texto.",
         "ru": "Диктуйте на китайском или английском. После остановки модель чата отредактирует текст.",
-        "pt": "Dite em chinês ou inglês. Ao parar, o modelo da conversa revisa o texto."
+        "zh": "中英文实时转写，结束听写后自动整理。"
+      },
+      "author": "ChosenEcho",
+      "homepage": "https://github.com/ChosenEcho/dsh-local-dictation#readme",
+      "repository": {
+        "url": "https://github.com/ChosenEcho/dsh-local-dictation"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2IiBmaWxsPSJub25lIj4KICA8dGl0bGU+5LiA6LW35ZCs5YaZIMK3IERpY3RhdGUgVG9nZXRoZXI8L3RpdGxlPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJ2b2ljZSIgeDE9IjI2IiB5MT0iMjIiIHgyPSI2NiIgeTI9IjgwIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiM1MDUzRkYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNDY1Q0ZGIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJsZXZlbCIgeDE9IjQ2IiB5MT0iMjIiIHgyPSI0NiIgeTI9IjUwIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiMwMEUzQTkiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDBDQUJFIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8ZyBzdHJva2U9InVybCgjdm9pY2UpIiBzdHJva2Utd2lkdGg9IjQuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICAgIDxwYXRoIGQ9Ik0xNiA0NGEzMCAzMCAwIDAgMCA2MCAwTTQ2IDc0djEzTTMyIDg3aDI4Ii8+CiAgICA8cmVjdCB4PSIyNyIgeT0iOSIgd2lkdGg9IjM4IiBoZWlnaHQ9IjU0IiByeD0iMTkiLz4KICAgIDxwYXRoIHN0cm9rZT0idXJsKCNsZXZlbCkiIGQ9Ik0zNyAzM3Y4bTktMTd2MjRtOS0xOXYxNCIvPgogICAgPHBhdGggc3Ryb2tlPSIjRkY3ODYzIiBkPSJtNzIgMTYgNC04bTMgMTYgOS00Ii8+CiAgPC9nPgo8L3N2Zz4K",
+      "versions": [
+        {
+          "version": "0.3.0",
+          "publishTimestamp": 1798286489,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChosenEcho/dsh-local-dictation",
+            "commit": "3b700dbecd7c0ea078c161ea49c4b5b652771d25"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <=0.3.0-rc.5"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-local-dictation",
+      "title": {
+        "zh": "本地听写（旧版）",
+        "en": "Local Dictation (Legacy)"
+      },
+      "description": {
+        "zh": "升级前请备份配置和本地数据，移除旧包后再安装「一起听写」。",
+        "en": "Back up local data and remove this package before installing Dictate Together."
       },
       "author": "ChosenEcho",
       "homepage": "https://github.com/ChosenEcho/dsh-local-dictation#readme",

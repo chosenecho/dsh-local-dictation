@@ -34,7 +34,7 @@
   "testSources": {
     "tests/audio-sender.test.mjs": "84c7e286ca80fd69fc96560027170a4ab4d46811c00ea089c701d292530e56c2",
     "tests/dictation.test.mjs": "76e01592f9dac12cf5e025e1944e8c664dbc8838555343cdf45ed707bd59718a",
-    "tests/locales.test.mjs": "ab1038a72061ec592a94b2d6772b257addb42ecf05860faf2c01749995891875",
+    "tests/locales.test.mjs": "c259a9a3d81f87bdeb5289818210bc9486dac722974bf791bd0499d6b520fc06",
     "tests/regression/checks.py": "b86d0adb41a75069a25b318b67dc874f4c8eddf2df2c67f49d09ea0e7553ee2c",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
     "tests/regression/entry.mjs": "91cb90e3eaed822fe98f247a1054d17a7371c5c42953c92f7c5da3d347bc0dac",

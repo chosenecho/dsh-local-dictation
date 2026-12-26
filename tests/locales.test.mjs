@@ -34,16 +34,21 @@ test('runtime message keys match the client dictionaries',()=>{
 test('market, shortcut and standalone index agree in all eight languages',()=>{
  const index=json('index.json')
  assert.equal(json('package.json').name,'dsh-voice-input-together')
- assert.equal(index.plugins.length,1)
- assert.equal(index.plugins[0].title.zh,'本地听写')
- assert.equal(index.plugins[0].title.en,'Local Dictation')
+ const [current,legacy]=index.plugins
+ assert.equal(index.plugins.length,2)
+ assert.equal(current.name,json('package.json').name)
+ assert.equal(current.title.zh,'一起听写')
+ assert.equal(current.title.en,'Dictate Together')
+ assert.equal(legacy.name,'dsh-local-dictation')
+ assert.equal(legacy.versions[0].version,'0.2.3')
+ assert.ok(current.versions.every(v=>!legacy.versions.some(old=>old.source.commit===v.source.commit)))
  for(const lang of languages){
   const {meta}=json('locale/'+lang+'.json')
   assert.equal(meta.title,dictionary(lang)['shortcut.toggle'])
   assert.equal(meta.detail,lang==='zh'?'README.md':'README.en.md')
   assert.ok(index.title[lang].includes(meta.title))
   assert.equal(index.plugins[0].description[lang],meta.description)
-  assert.equal(index.plugins[0].name,'dsh-local-dictation') // Published versions keep their original identity.
+  assert.equal(current.title[lang],meta.title)
  }
 })
 
