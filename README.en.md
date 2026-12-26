@@ -1,60 +1,97 @@
-# <img src="./icon.svg" width="36" height="36" alt=""> Dictate Together for DeepSeek Harness
+<p align="center"><img src="./icon.svg" width="88" alt=""></p>
 
-[简体中文](README.md) · [Latest release](https://github.com/chosenecho/dsh-local-dictation/releases/latest) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/chosenecho/dsh-local-dictation/issues)
+<a id="dictate-together-for-deepseek-harness"></a>
 
-Press `Ctrl+M` in a DeepSeek Harness (DSH) conversation to start dictating. X-ASR transcribes speech on your device as you talk. Pause, correct yourself, and keep going. **Only after you stop does the current conversation model edit the full transcript.** You can revise the draft before sending it. The plugin never sends messages automatically.
+# 一起听写 · Dictate Together
 
-The current source supports DeepSeek Harness Desktop `0.3.0-rc.1` through `0.3.0-rc.5` on **Windows x64**. Tested on `0.3.0-rc.4`. Dictate in Mandarin, English, or a mix of both.
+Dictate in DeepSeek Harness (DSH), see the transcript appear locally, and let your conversation model refine it when you stop. You decide when to send the draft.
 
-**Interface language** follows your DSH settings. The controls are available in Chinese, English, Japanese, Spanish, French, German, Russian, and Portuguese. You can switch languages without restarting dictation. Editing preserves the language you spoke.
+[Try Together](https://github.com/ChosenEcho/try-together) · [Installation guide (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install.md) · [Data and privacy (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [FAQ](#faq) · [Report an issue](https://github.com/ChosenEcho/try-together/issues/new/choose) · [简体中文](README.md)
 
-**Project docs (in Chinese)** · [Documentation index](docs/README.md) · [Product requirements](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/PRD.md) · [UI and interactions](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/UI.md) · [Architecture and decisions](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/ARCHITECTURE.md) · [Development and troubleshooting](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/MAINTENANCE.md)
+## Try it once
 
-## Installation
+1. Click the microphone in the conversation input box. On first use, download [X-ASR-zh-en](https://huggingface.co/GilgameshWind/X-ASR-zh-en) (about **615 MB**). If you see **Download and enable refinement**, check which provider and model will receive your text. After verification, click again and grant microphone access when prompted.
+2. Say “Use Python… actually, let's use Rust. Don't change any files yet.” Pause and watch the translucent text stay in the draft.
+3. Click again or press `Enter` in the input box to stop. One possible refined draft is “Let's use Rust. Don't change any files yet.” When the text returns to its normal color, review and send it yourself.
 
-**Dictate Together uses `dsh-voice-input-together` starting with 0.3.0.** Local Dictation (`dsh-local-dictation`) will not upgrade automatically. Do not install both packages.
+<a id="installation"></a>
 
-- **Published version** — Find Dictate Together in the [Try Together index](https://chosenecho.github.io/dsh-plugin-index/index.json) and verify `ChosenEcho/dsh-local-dictation`, or use the pinned Git URL below. Choose one method.
-- **Migration and rollback** — Back up the model files and partial downloads (`.part`) outside the plugin folder before removal. Configure the shared model directory described below. Disable and uninstall the old one, restart DSH, then install the new package. To roll back, disable and uninstall the new package first and reinstall [version 0.2.3](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.2.3). Keep the same DSH profile and site storage to reuse approvals and the `dictation.toggle` shortcut binding.
+## Install and upgrade
+
+Supports DeepSeek Harness Desktop `0.3.0-rc.1` through `0.3.0-rc.5` on **Windows x64**. Tested on `0.3.0-rc.4`. Installing dependencies and downloading the speech model require internet access.
+
+- **First install** — Add the Try Together source [https://chosenecho.github.io/dsh-plugin-index/index.json](https://chosenecho.github.io/dsh-plugin-index/index.json) in DSH. Search for Dictate Together and check the package name `dsh-voice-input-together` and repository `ChosenEcho/dsh-local-dictation`. Install and restart DSH.
+- **Same package name** — [Back up the model](#back-up-the-model), update the existing package from the same source, then fully quit and restart DSH.
+- **Moving from Local Dictation** — The package name changed in 0.3.0. The old package `dsh-local-dictation` won't update automatically. Back up the model, disable and uninstall the old package, restart DSH, install the new package and restart again. **Never install both together.** Keep the same DSH profile and site storage to reuse valid approvals and your `dictation.toggle` key binding.
+
+To pin version 0.3.0, use this address instead of installing from the index.
 
 ```text
 git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.3.0
 ```
 
-**On first use**, click the microphone and follow the prompt to download [X-ASR-zh-en](https://huggingface.co/GilgameshWind/X-ASR-zh-en) (about **615 MB**). Once verification finishes, click the microphone again and grant microphone access when prompted. Installing dependencies and downloading the model require an internet connection. Transcription works offline after setup.
+<a id="usage"></a>
 
-## Usage
+## How to use it
 
-Dictation follows one flow. Stop to refine the transcript. Use the shortcut configured in DSH. Approve each provider and model once, optionally during download. Verification never starts recording. Approval survives restarts and switching conversations or models. If local storage fails, a notice explains that approval lasts only for this run.
-
-After two seconds of refinement, choose **Use transcript** to stop waiting. If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` once in the draft to restore just the dictated passage. Editing, sending, changing conversations or starting again ends recovery. You can independently invoke Clarify Together after dictation finishes. Its edits invalidate the previous recovery.
-
-| Action | What happens in the input box |
+| Action | What happens |
 | --- | --- |
-| Click the microphone or press `Ctrl+M` | Dictation starts at the cursor. If you selected plain text on one line, the first words replace that selection |
-| Speak, pause, or correct yourself | The transcript updates in place. All dictated text stays translucent. Pauses do not trigger editing |
-| Click again, press `Ctrl+M`, or press `Enter` | The microphone turns off. X-ASR finishes the last words, then the model edits the draft once. When the text returns to its normal color, review and send it yourself |
-| Press `Esc` while recording or editing | Cancel dictation. The plugin removes only text it can safely identify as part of this dictation and preserves your manual edits |
+| Click the microphone or press `Ctrl+M` (or your DSH shortcut) | Start at the cursor. The first words replace selected single-line plain text |
+| Pause, correct yourself, and keep speaking | Local transcription continues. Pauses never trigger refinement |
+| Click again, press `Ctrl+M`, or press `Enter` in the input box | The microphone closes. X-ASR finishes the last words, then the model refines the text at most once. After two seconds of refinement, choose **Use transcript** to ignore any later result |
+| Press `Esc` before the draft is final | Remove only text the plugin can safely identify from this round and restore the original selection where possible. Manual edits stop automatic updates |
 
-**You say** “Use Python… actually, let's use Rust. Don't change any files yet.”
+If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` once in the draft to restore this round's full transcript. Recovery ends when you edit, send, change conversations, start another round, or revise with the separately installed Clarify Together plugin. Switching conversations during dictation ends the round and leaves visible text in the original conversation.
 
-**One possible draft** “Let's use Rust. Don't change any files yet.”
+<a id="privacy-and-offline-use"></a>
 
-## Privacy and offline use
+## Data and privacy
 
-- **Audio stays on your device.** The plugin does not save recordings or log transcripts or context. DSH manages the draft as usual.
-- **If you use a remote conversation model, it receives the full transcript, an editing prompt, and relevant context after you stop.** Usage charges may apply. Context includes recent visible messages in the current conversation and draft text around the cursor, up to 800 UTF-16 code units in total. Canceling cannot retract text already sent.
-- **To work fully offline**, download the speech model in advance and select a conversation model that runs offline. If the model is unavailable, times out, or returns an incomplete response, the plugin keeps the original transcript without switching services.
+- **Audio stays on your device.** The plugin saves no recordings and logs neither transcripts nor context. DSH manages the draft.
+- **Cloud refinement sends text.** With your approval, once you stop and transcription finishes, the current conversation model receives the full transcript, an editing prompt and context. Context comes from the draft around the cursor and recent visible exchanges in this conversation at the start of dictation, up to 800 UTF-16 code units combined. Remote providers may charge for usage. Even before you send the chat message, `Esc`, **Use transcript** and **Restore transcript** cannot retract text already sent to the model.
+- **Microphone permission and refinement approval are separate.** The plugin remembers each approved provider and model pair in DSH site storage (`localStorage`) across conversations and restarts. New pairs require approval. If storage is unavailable, approval lasts only for this run. When combined with a download, approval is saved only after verification succeeds.
 
-## Model and resources
+<a id="model-and-resources"></a>
 
-The plugin runs the original FP32 weights on the CPU. Once installed, X-ASR loads in the background when DSH starts and stays in memory. Preloading never activates the microphone. Disable the plugin or fully exit DSH to release the model.
+### Back up the model
 
-The default model directory is `models/X-ASR-zh-en/160ms` inside the plugin folder. To reuse the model across versions, set `DSH_DICTATION_MODELS` to a writable directory containing the four model files before launching DSH.
+1. Finish dictation or cancel the download and fully quit DSH. Look in `models/X-ASR-zh-en/160ms` inside the plugin folder, or check the directory specified by `DSH_DICTATION_MODELS` if set.
+2. Copy existing files, including partial downloads (`.part`), to a writable directory outside the plugin folder such as `D:\DSHModels\160ms`. A complete model contains `encoder-160ms.onnx`, `decoder-160ms.onnx`, `joiner-160ms.onnx` and `tokens.txt`.
+3. To reuse the model across versions, set the Windows user environment variable `DSH_DICTATION_MODELS` to the directory directly containing those files, then start DSH. The variable only selects the location. It won't move files. Keep your existing path if you already use a separate cache.
 
-## Build from source
+## Uninstall and roll back
 
-The Git repository and release package include prebuilt files. You can skip this section if you only want to install the plugin. For development, use Node.js 24 and npm on Windows x64 and run these commands from the repository root.
+**[Back up the model](#back-up-the-model) before uninstalling.** Reopen DSH, disable and uninstall the plugin, then restart DSH. To return to Local Dictation, install [0.2.3](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.2.3) after removing the new package and restarting. Restart again after installation.
+
+The separate cache and site approvals may remain. If you no longer need the model, check that no other installation uses the directory before removing the model files, partial downloads and custom environment variable. Keep personal settings and unrelated site data.
+
+## FAQ
+
+**Why did I get only a transcript? Can I work offline?**
+
+Once downloaded, the speech model works offline. If no conversation model is available at the start, this round stays local and the plugin won't submit it later. A timeout or incomplete response leaves the transcript intact without switching services. For offline refinement, first select a conversation model that runs locally without internet access.
+
+**Why am I prompted to download again after an update?**
+
+Check that DSH can read the variable at startup and that all four files sit directly in that directory. Keep `.part` files to resume when prompted. If the server doesn't support resuming, that file downloads again from the beginning.
+
+**Why is memory in use before I turn on the microphone?**
+
+DSH preloads X-ASR at startup once the model is ready. It runs on the CPU with FP32 weights and stays in memory. Preloading never opens the microphone. Disable the plugin or fully quit DSH to release the model.
+
+**Does switching the interface language change speech recognition?**
+
+Recognition supports Mandarin, English and a mix of both. Refinement preserves the spoken language. The interface follows DSH and supports Chinese, English, Japanese, Spanish, French, German, Russian and Portuguese. Switching languages won't restart dictation.
+
+When [reporting an issue](https://github.com/ChosenEcho/try-together/issues/new/choose), include the plugin and DSH versions, the step that failed, the error message and reproduction steps. Use invented examples and omit recordings, actual drafts, conversations and credentials.
+
+<a id="build-from-source"></a>
+
+## Development and maintenance
+
+[Documentation index](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/README.md) · [Requirements](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/PRD.md) · [UI and interactions](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/UI.md) · [Architecture](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/ARCHITECTURE.md) · [Troubleshooting](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/MAINTENANCE.md) · [Changelog](CHANGELOG.md) · [Latest release](https://github.com/ChosenEcho/dsh-local-dictation/releases/latest)
+
+The repository and release package include prebuilt files. For development, use Node.js 24 and npm on Windows x64 and run these commands from the repository root.
 
 ```powershell
 npm.cmd ci
@@ -62,10 +99,6 @@ npm.cmd run build
 npm.cmd test
 ```
 
-Run `npm.cmd run regression` in a Git checkout for the full L0–L2 suite. It requires Python 3.12 and PyYAML. See the [testing guide](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/testing.md).
-
-The local integration tests (`npm.cmd run test:asr`) also require the downloaded model and a test recording. The repository includes neither weights nor recordings.
-
----
+Run `npm.cmd run regression` from the Git worktree root with Python 3.12 and PyYAML. See the [testing guide](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/testing.md). Local recognition tests (`npm.cmd run test:asr`) also require a downloaded model and a test recording. Neither is distributed in the repository.
 
 A third-party plugin maintained by ChosenEcho · [MIT license](LICENSE) · [Model and dependency notices](THIRD-PARTY-NOTICES.md)

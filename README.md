@@ -1,60 +1,95 @@
-# <img src="./icon.svg" width="36" height="36" alt=""> 一起听写 · Dictate Together
+<p align="center"><img src="icon.svg" width="88" alt="一起听写图标"></p>
 
-[English](README.en.md) · [最新版下载](https://github.com/chosenecho/dsh-local-dictation/releases/latest) · [更新记录](CHANGELOG.md) · [反馈问题](https://github.com/chosenecho/dsh-local-dictation/issues)
+# 一起听写 · Dictate Together
 
-在 DeepSeek Harness（DSH）的会话输入框里按 `Ctrl+M` 开始听写。X-ASR 在本机实时出字，你可以随时停顿、改口、继续说。**主动停止后，当前会话模型才会整理整段口述。** 草稿可以继续编辑，插件不会自动发送消息。
+在 DeepSeek Harness（DSH）里边说边看本机转写，主动停止后由会话模型整理成草稿，何时发送由你决定。
 
-当前源码支持 **Windows x64** 上的 DeepSeek Harness Desktop `0.3.0-rc.1` 至 `0.3.0-rc.5`，已在 `0.3.0-rc.4` 上试用。可听写普通话、英语和中英混合内容。
+[一起试试](https://github.com/ChosenEcho/try-together) · [安装指南](https://github.com/ChosenEcho/try-together/blob/main/document/install.md) · [数据与隐私](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [常见问题](#常见问题) · [反馈问题](https://github.com/ChosenEcho/try-together/issues/new/choose) · [English](README.en.md)
 
-**界面语言**跟随 DSH 设置，支持中文、英语、日语、西班牙语、法语、德语、俄语和葡萄牙语。切换界面语言无需重新开始听写。整理时保留口述语言。
+## 先试一次
 
-**项目文档**　[文档索引](docs/README.md) · [产品需求](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/PRD.md) · [UI 交互规范](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/UI.md) · [架构与技术决策](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/ARCHITECTURE.md) · [开发与排障](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/MAINTENANCE.md)
+1. 在会话输入框点麦克风。首次使用按提示下载约 **615 MB** 的 [X-ASR-zh-en](https://huggingface.co/GilgameshWind/X-ASR-zh-en)。若提示「下载并启用整理」，先核对接收文字的提供方和模型。校验完成后再点麦克风，按系统提示授权。
+2. 说“先用 Python……不对，还是用 Rust 吧。先别改文件。”停顿时半透明的转写仍留在输入框里。
+3. 再点麦克风或在输入框按 `Enter` 停止。整理后的草稿可能是“还是用 Rust 吧。先别改文件。”等文字恢复正文颜色，核对后自行发送。
 
-## 安装
+<a id="安装"></a>
 
-**一起听写从 0.3.0 起使用新包名 `dsh-voice-input-together`。** 旧版「本地听写」(`dsh-local-dictation`) 不会自动升级，请勿并装。
+## 安装与升级
 
-- **安装已发布版**　在 DSH 的[一起试试索引](https://chosenecho.github.io/dsh-plugin-index/index.json)搜索「一起听写」，核对来源为 `ChosenEcho/dsh-local-dictation`。也可单独使用下面的固定版本地址，二选一。
-- **迁移与回退**　先备份旧插件目录内的模型文件和未完成的 `.part`，建议按下文配置独立缓存。先停用并卸载旧包，重启 DSH 后再安装新包。回退时先停用并卸载新包，再安装[旧版 0.2.3](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.2.3)。保留同一 DSH 配置和站点存储即可沿用有效授权及 `dictation.toggle` 改键。不要清理授权或覆盖个人配置。
+支持 **Windows x64** 上的 DeepSeek Harness Desktop `0.3.0-rc.1` 至 `0.3.0-rc.5`，曾在 `0.3.0-rc.4` 上试用。安装依赖和首次下载语音模型需要联网。
+
+- **首次安装**　在「插件 → 发现 → 添加索引源」中添加系列索引 [https://chosenecho.github.io/dsh-plugin-index/index.json](https://chosenecho.github.io/dsh-plugin-index/index.json)，搜索「一起听写」，核对包名 `dsh-voice-input-together` 和仓库 `ChosenEcho/dsh-local-dictation`。安装后重启 DSH。
+- **同名升级**　先按下文[备份模型](#备份模型)，再从原安装源更新同名包，完全退出并重新启动 DSH。
+- **从「本地听写」迁移**　从 0.3.0 起包名已变，旧包 `dsh-local-dictation` 不会自动升级。先备份模型，停用并卸载旧包，重启 DSH，再安装新包并重启。**不要并装。** 保留同一 DSH 配置和站点存储，可沿用有效的整理授权和 `dictation.toggle` 改键。
+
+如需固定安装 0.3.0，可单独使用以下地址，与索引安装二选一。
 
 ```text
 git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.3.0
 ```
 
-**首次使用**时点击麦克风，按提示下载约 **615 MB** 的 [X-ASR-zh-en](https://huggingface.co/GilgameshWind/X-ASR-zh-en) 模型。模型就绪后再次点击麦克风，按系统提示授权。安装依赖和下载模型需要联网，之后可离线转写。
+<a id="使用"></a>
 
-## 使用
+## 使用方法
 
-听写只有转写后整理这一条流程。按 DSH 实际改键启停。下载和整理可一次确认，校验成功后再主动开麦。同一提供方和模型确认一次即可，换会话、重启和切回都可复用。无法写入本机存储时会提示授权仅本次运行有效。换接收方需重新确认。
-
-整理满 2 秒仍未完成时可点「使用原文」。整理确实改写后，点「恢复原文」或在草稿按一次 `Ctrl+Z`，只还原本轮完整转写。手改、发送、换会话或开始新一轮后失效。定稿后可主动使用一起说清，澄清改稿也会使旧恢复失效。两者独立安装。
-
-| 操作 | 输入框中的变化 |
+| 操作 | 结果 |
 | --- | --- |
-| 点击麦克风或按 `Ctrl+M` | 从光标位置开始。若选中单行纯文本，首批文字会替换选区 |
-| 说话、停顿或改口 | 转写实时更新，整段保持半透明。停顿不会触发整理 |
-| 再次点击、按 `Ctrl+M` 或 `Enter` | 关麦并补齐尾字，整段整理一次。文字恢复正文色后，可编辑并自行发送 |
-| 录音或整理中按 `Esc` | 取消本轮，撤回能安全定位的听写文字，保留手动修改 |
+| 点麦克风或按 `Ctrl+M`（以 DSH 改键为准） | 从光标处开始。若选中单行纯文本，首批文字替换选区 |
+| 停顿、改口、继续说 | 本机实时更新转写，停顿不会触发整理 |
+| 再点麦克风、按 `Ctrl+M` 或在输入框按 `Enter` | 关麦并补齐尾字，最多整理一次。整理满 2 秒后可点「使用原文」，忽略迟到的整理结果 |
+| 定稿前按 `Esc` | 撤回能安全定位的本轮文字并尽可能恢复原选区。手动编辑会停止自动写入 |
 
-**口述示例**　“先用 Python……不对，还是用 Rust 吧。先别改文件。”
+若整理改动了文字，点「恢复原文」或在草稿中按一次 `Ctrl+Z` 可恢复本轮完整转写。手改、发送、切会话、开始下一轮或用另装的「一起说清」改稿后，恢复入口失效。听写中切会话会结束本轮，已显示的文字留在原会话。
 
-**可能的草稿**　“还是用 Rust 吧。先别改文件。”
+<a id="隐私与离线使用"></a>
 
-## 隐私与离线使用
+## 数据与隐私
 
-- **音频留在本机。** 插件不保存录音，不在日志中记录转写或参考语境。DSH 按原有机制管理草稿。
-- **使用远程会话模型时，停止后会向该模型发送完整转写、整理提示词和必要语境，可能产生用量。** 语境取自当前会话最近可见的问答和光标两侧原稿，合计最多 800 个 UTF-16 代码单元。取消无法收回已发送的文字。
-- **全程离线**需要提前下载语音模型并选择可离线运行的会话模型。整理模型不可用、超时或输出不完整时，插件保留原转写，不改用其他服务。
+- **音频留在本机。** 插件不保存录音，不在日志中记录转写或参考语境。草稿由 DSH 管理。
+- **云端整理会发送文字。** 经确认后，主动停止并补齐尾字时，当前会话模型会收到完整转写、整理提示词和参考语境。语境取自开始时光标两侧的草稿和当前会话近期可见问答，合计最多 800 个 UTF-16 代码单元。若使用远程模型，可能产生费用。即使还没发送聊天消息，按 `Esc`、使用或恢复原文都无法收回已发给模型的内容。
+- **整理授权与麦克风权限分开。** 插件按提供方和模型组合在 DSH 站点的 `localStorage` 记住确认，切会话或重启后可复用。新组合需确认，存储不可写时仅本次运行有效。与下载一起确认时，校验成功才记住选择。
 
-## 模型与资源
+<a id="模型与资源"></a>
 
-插件使用 CPU 和原始 FP32 权重。模型就绪后，DSH 启动时会在后台预加载 X-ASR 并常驻内存。预热不会打开麦克风。停用插件或完全退出 DSH 可释放资源。
+### 备份模型
 
-模型默认保存在插件目录的 `models/X-ASR-zh-en/160ms`。如需跨版本复用，可在启动 DSH 前将 `DSH_DICTATION_MODELS` 设为存放四个模型文件的可写目录。
+1. 结束听写或取消下载，完全退出 DSH。默认模型在插件目录的 `models/X-ASR-zh-en/160ms`。已设置 `DSH_DICTATION_MODELS` 时，检查该变量指向的目录。
+2. 将目录内已有文件连同未完成的 `.part` 复制到插件目录外的可写目录，例如 `D:\DSHModels\160ms`。完整模型有 `encoder-160ms.onnx`、`decoder-160ms.onnx`、`joiner-160ms.onnx` 和 `tokens.txt`。
+3. 要跨版本复用，在 Windows 用户环境变量中将 `DSH_DICTATION_MODELS` 设为直接包含这些文件的目录，再启动 DSH。变量只指定位置，不会搬文件。先前已用独立缓存的，保留原路径即可。
 
-## 从源码构建
+## 卸载与回退
 
-Git 仓库和发布包均包含构建产物，安装用户可以跳过本节。开发时在 Windows x64 上使用 Node.js 24 和 npm，从仓库根目录运行以下命令。
+**卸载前先[备份模型](#备份模型)**，再打开 DSH，停用并卸载插件，重启 DSH。回退到「本地听写」时，卸载新包并重启后再装 [0.2.3](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.2.3)，装好后再次重启。
+
+卸载后独立缓存和站点授权可能仍在。若不再复用模型，确认没有其他安装使用该目录后，再删除对应模型文件、`.part` 和自设的环境变量。保留个人配置和其他站点数据。
+
+## 常见问题
+
+**为什么停麦后只有原文？能离线用吗？**
+
+模型下载好后可离线转写。开始时没有可用会话模型，本轮只转写，之后也不会补发。整理超时或返回不完整时保留原文，不切换服务。要离线整理，请提前选好能在本机离线运行的会话模型。
+
+**升级后又提示下载怎么办？**
+
+检查 DSH 启动时能否读到环境变量，以及四个文件是否直接放在该目录下。保留 `.part` 后可按提示继续下载，若服务器不支持续传，该文件会重新下载。
+
+**还没开麦，为什么占内存？**
+
+DSH 启动时会预加载已就绪的 X-ASR，用 CPU 运行 FP32 模型并常驻内存。预加载不会打开麦克风。停用插件或完全退出 DSH 可释放资源。
+
+**切换界面语言能改变识别语言吗？**
+
+识别支持普通话、英语和中英混合，整理保留口述语言。界面跟随 DSH，支持中、英、日、西、法、德、俄、葡八种语言，切换时无需重启听写。
+
+[反馈问题](https://github.com/ChosenEcho/try-together/issues/new/choose)时请注明插件和 DSH 版本、出错阶段、提示及复现步骤。请用虚构例句，勿附录音、真实草稿、对话或凭据。
+
+<a id="从源码构建"></a>
+
+## 开发与维护
+
+[文档索引](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/README.md) · [产品需求](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/PRD.md) · [UI 交互规范](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/UI.md) · [架构与技术决策](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/ARCHITECTURE.md) · [开发与排障](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/MAINTENANCE.md) · [更新记录](CHANGELOG.md) · [最新版下载](https://github.com/ChosenEcho/dsh-local-dictation/releases/latest)
+
+仓库和发布包已含构建产物。开发时在 Windows x64 上使用 Node.js 24 和 npm，在仓库根目录运行以下命令。
 
 ```powershell
 npm.cmd ci
@@ -62,10 +97,6 @@ npm.cmd run build
 npm.cmd test
 ```
 
-默认回归在 Git 工作树根目录运行 `npm.cmd run regression`。需要 Python 3.12 和 PyYAML，详见[测试说明](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/testing.md)。
-
-本地集成测试 `npm.cmd run test:asr` 还需要已下载的模型和测试录音。仓库不分发模型权重或录音。
-
----
+完整回归在 Git 工作树根目录运行 `npm.cmd run regression`，需要 Python 3.12 和 PyYAML，见[测试说明](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/testing.md)。本地识别测试 `npm.cmd run test:asr` 另需自行准备模型和测试录音，仓库不分发这两项。
 
 由 ChosenEcho 维护的第三方插件 · [MIT 许可证](LICENSE) · [模型与依赖的第三方许可](THIRD-PARTY-NOTICES.md)
