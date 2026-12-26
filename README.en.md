@@ -22,9 +22,11 @@ Dictate in DeepSeek Harness (DSH), see the transcript appear locally, and let yo
 
 ## Install and upgrade
 
+[Copy index URL](https://chosenecho.github.io/try-together-index/) · [AI installation guide (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
+
 Supports DeepSeek Harness Desktop `0.3.0-rc.1` through `0.3.0-rc.5` on **Windows x64**. Tested on `0.3.0-rc.4`. Installing dependencies and downloading the speech model require internet access.
 
-- **First install** — Add the Try Together source [https://chosenecho.github.io/dsh-plugin-index/index.json](https://chosenecho.github.io/dsh-plugin-index/index.json) in DSH. Search for Dictate Together and check the package name `dsh-voice-input-together` and repository `ChosenEcho/dsh-local-dictation`. Install and restart DSH.
+- **First install** — Under **Plugins → Experimental plugins**, enable **Custom plugin indexes**. Add the Try Together source [https://chosenecho.github.io/try-together-index/index.json](https://chosenecho.github.io/try-together-index/index.json) in DSH. Search for Dictate Together and check the package name `dsh-voice-input-together` and repository `ChosenEcho/dsh-local-dictation`. Install and restart DSH.
 - **Same package name** — [Back up the model](#back-up-the-model), update the existing package from the same source, then fully quit and restart DSH.
 - **Moving from Local Dictation** — The package name changed in 0.3.0. The old package `dsh-local-dictation` won't update automatically. Back up the model, disable and uninstall the old package, restart DSH, install the new package and restart again. **Never install both together.** Keep the same DSH profile and site storage to reuse valid approvals and your `dictation.toggle` key binding.
 
