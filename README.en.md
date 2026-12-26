@@ -22,17 +22,10 @@ Dictate in DeepSeek Harness (DSH), see the transcript appear locally, and let yo
 
 ## Install and upgrade
 
-Supports DeepSeek Harness Desktop `0.3.0-rc.1` through `0.3.0-rc.5` on **Windows x64**. Tested on `0.3.0-rc.4`. Installing dependencies and downloading the speech model require internet access.
+This branch requires DeepSeek Harness Desktop `0.4.0-alpha.2` on **Windows x64**. Installing dependencies and downloading the speech model require internet access.
 
-- **First install** — Add the Try Together source [https://chosenecho.github.io/dsh-plugin-index/index.json](https://chosenecho.github.io/dsh-plugin-index/index.json) in DSH. Search for Dictate Together and check the package name `dsh-voice-input-together` and repository `ChosenEcho/dsh-local-dictation`. Install and restart DSH.
-- **Same package name** — [Back up the model](#back-up-the-model), update the existing package from the same source, then fully quit and restart DSH.
+- **Install or update** — [Back up the model](#back-up-the-model) before updating. Build `dsh-voice-input-together` from the `alpha` branch, load it in an isolated DSH test profile and restart DSH. The product version remains 0.3.0. The public index and `v0.3.0` tag target older hosts.
 - **Moving from Local Dictation** — The package name changed in 0.3.0. The old package `dsh-local-dictation` won't update automatically. Back up the model, disable and uninstall the old package, restart DSH, install the new package and restart again. **Never install both together.** Keep the same DSH profile and site storage to reuse valid approvals and your `dictation.toggle` key binding.
-
-To pin version 0.3.0, use this address instead of installing from the index.
-
-```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.3.0
-```
 
 <a id="usage"></a>
 
@@ -65,7 +58,7 @@ If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` 
 
 ## Uninstall and roll back
 
-**[Back up the model](#back-up-the-model) before uninstalling.** Reopen DSH, disable and uninstall the plugin, then restart DSH. To return to Local Dictation, install [0.2.3](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.2.3) after removing the new package and restarting. Restart again after installation.
+**[Back up the model](#back-up-the-model) before uninstalling.** Reopen DSH, disable and uninstall the plugin, then restart DSH. To return to Local Dictation, install [0.2.3](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.2.3) after removing the new package and switching back to a compatible DSH version. Restart again after installation.
 
 The separate cache and site approvals may remain. If you no longer need the model, check that no other installation uses the directory before removing the model files, partial downloads and custom environment variable. Keep personal settings and unrelated site data.
 
@@ -93,7 +86,7 @@ When [reporting an issue](https://github.com/ChosenEcho/try-together/issues/new/
 
 ## Development and maintenance
 
-[Documentation index](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/README.md) · [Requirements](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/PRD.md) · [UI and interactions](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/UI.md) · [Architecture](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/ARCHITECTURE.md) · [Troubleshooting](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/MAINTENANCE.md) · [Changelog](CHANGELOG.md) · [Latest release](https://github.com/ChosenEcho/dsh-local-dictation/releases/latest)
+[Documentation index](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/README.md) · [Requirements](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/PRD.md) · [UI and interactions](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/UI.md) · [Architecture](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/ARCHITECTURE.md) · [Troubleshooting](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/MAINTENANCE.md) · [Changelog](CHANGELOG.md) · [Latest release](https://github.com/ChosenEcho/dsh-local-dictation/releases/latest)
 
 The repository and release package include prebuilt files. For development, use Node.js 24 and npm on Windows x64 and run these commands from the repository root.
 
@@ -103,6 +96,6 @@ npm.cmd run build
 npm.cmd test
 ```
 
-Run `npm.cmd run regression` from the Git worktree root with Python 3.12 and PyYAML. See the [testing guide](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/testing.md). Local recognition tests (`npm.cmd run test:asr`) also require a downloaded model and a test recording. Neither is distributed in the repository.
+Run `npm.cmd run regression` from the Git worktree root with Python 3.12 and PyYAML. See the [testing guide](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/testing.md). Local recognition tests (`npm.cmd run test:asr`) also require a downloaded model and a test recording. Neither is distributed in the repository.
 
 A third-party plugin maintained by ChosenEcho · [MIT license](LICENSE) · [Model and dependency notices](THIRD-PARTY-NOTICES.md)

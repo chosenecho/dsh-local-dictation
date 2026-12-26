@@ -31,8 +31,15 @@ def verify_package(source, installed):
                for entry in group.get("insert", [])]
     if [(entry["id"], entry["name"]) for entry in entries] != [(identity, identity)]:
         raise ValueError("Invalid Cordis registration")
-    if pkg["engines"]["dsh"] != ">=0.3.0-rc.1 <=0.3.0-rc.5":
+    if pkg["engines"]["dsh"] != "0.4.0-alpha.2":
         raise ValueError("Review host compatibility")
+    lock = json.loads((source / "package-lock.json").read_bytes())["packages"]
+    for dep in ("@deepseek-ai/dsh-typert-protocol", "@deepseek-ai/dsh-llm"):
+        for group in ("peerDependencies", "devDependencies"):
+            if pkg[group][dep] != pkg["engines"]["dsh"] or lock[""][group][dep] != pkg[group][dep]:
+                raise ValueError(f"Host dependency mismatch in {group}: {dep}")
+        if lock["node_modules/" + dep]["version"] != pkg["engines"]["dsh"]:
+            raise ValueError(f"Wrong locked host package: {dep}")
     client = pkg["dsh"]["client"]
     if client["platform"] != "web" or not client["immediately"] or (
             "@deepseek-ai/dsh-client-ui-conversation" not in client["inject"]):

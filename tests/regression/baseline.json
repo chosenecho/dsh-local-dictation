@@ -7,6 +7,10 @@
       "persistent overload terminates exactly once and never skips frames silently",
       "short stall followed by stop preserves ordered audio including short tail"
     ],
+    "tests/cleanup.test.mjs": [
+      "准备后切换提供方不发送，流结束前切换不采纳，截断不定稿",
+      "整理按会话投影复核授权，释放每次观察，只返回完整正文"
+    ],
     "tests/dictation.test.mjs": [
       "Esc 只撤回听写范围并恢复原选区，手改后拒绝写入",
       "取消麦克风权限等待后，迟到的音轨立即停止",
@@ -33,11 +37,12 @@
   },
   "testSources": {
     "tests/audio-sender.test.mjs": "84c7e286ca80fd69fc96560027170a4ab4d46811c00ea089c701d292530e56c2",
+    "tests/cleanup.test.mjs": "e04ea9e2309a89da898c1fb2c644fda19a0179f763a8fb4c9797057157c26a98",
     "tests/dictation.test.mjs": "76e01592f9dac12cf5e025e1944e8c664dbc8838555343cdf45ed707bd59718a",
     "tests/locales.test.mjs": "c259a9a3d81f87bdeb5289818210bc9486dac722974bf791bd0499d6b520fc06",
-    "tests/regression/checks.py": "b86d0adb41a75069a25b318b67dc874f4c8eddf2df2c67f49d09ea0e7553ee2c",
+    "tests/regression/checks.py": "c43d9b231e596914cb08eb0f372137c1c95f748d8cc67f376d2c6ba3a453cc52",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
-    "tests/regression/entry.mjs": "91cb90e3eaed822fe98f247a1054d17a7371c5c42953c92f7c5da3d347bc0dac",
+    "tests/regression/entry.mjs": "21d689d142b80dbb673c9796d8498d314a6e01d6bebea54fce85994a5774fc4d",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
     "tests/regression/run.py": "83bdd6dd115e8bcae2e46dd5e0ef6c6c3e0da4be7c23740f9eac43598d7649d8",
     "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f",

@@ -26,7 +26,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## DeepSeek Harness · @deepseek-ai/dsh-typert-protocol 0.3.0-rc.4
+## DeepSeek Harness · @deepseek-ai/dsh-typert-protocol 0.4.0-alpha.2
 
 MIT License
 

@@ -20,17 +20,10 @@
 
 ## 安装与升级
 
-支持 **Windows x64** 上的 DeepSeek Harness Desktop `0.3.0-rc.1` 至 `0.3.0-rc.5`，曾在 `0.3.0-rc.4` 上试用。安装依赖和首次下载语音模型需要联网。
+本分支仅适用于 **Windows x64** 上的 DeepSeek Harness Desktop `0.4.0-alpha.2`。安装依赖和首次下载语音模型需要联网。
 
-- **首次安装**　在「插件 → 发现 → 添加索引源」中添加系列索引 [https://chosenecho.github.io/dsh-plugin-index/index.json](https://chosenecho.github.io/dsh-plugin-index/index.json)，搜索「一起听写」，核对包名 `dsh-voice-input-together` 和仓库 `ChosenEcho/dsh-local-dictation`。安装后重启 DSH。
-- **同名升级**　先按下文[备份模型](#备份模型)，再从原安装源更新同名包，完全退出并重新启动 DSH。
+- **安装或更新**　使用 `alpha` 分支[从源码构建](#从源码构建)的 `dsh-voice-input-together` 包，在独立的 DSH 测试配置中加载并重启。更新前先[备份模型](#备份模型)。本分支沿用产品版本 0.3.0，公开索引和 `v0.3.0` 标签指向旧宿主版本。
 - **从「本地听写」迁移**　从 0.3.0 起包名已变，旧包 `dsh-local-dictation` 不会自动升级。先备份模型，停用并卸载旧包，重启 DSH，再安装新包并重启。**不要并装。** 保留同一 DSH 配置和站点存储，可沿用有效的整理授权和 `dictation.toggle` 改键。
-
-如需固定安装 0.3.0，可单独使用以下地址，与索引安装二选一。
-
-```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.3.0
-```
 
 <a id="使用"></a>
 
@@ -63,7 +56,7 @@ git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.3.0
 
 ## 卸载与回退
 
-**卸载前先[备份模型](#备份模型)**，再打开 DSH，停用并卸载插件，重启 DSH。回退到「本地听写」时，卸载新包并重启后再装 [0.2.3](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.2.3)，装好后再次重启。
+**卸载前先[备份模型](#备份模型)**，再打开 DSH，停用并卸载插件，重启 DSH。回退到「本地听写」时，卸载新包并切回兼容旧包的 DSH 版本后再装 [0.2.3](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.2.3)，装好后再次重启。
 
 卸载后独立缓存和站点授权可能仍在。若不再复用模型，确认没有其他安装使用该目录后，再删除对应模型文件、`.part` 和自设的环境变量。保留个人配置和其他站点数据。
 
@@ -91,7 +84,7 @@ DSH 启动时会预加载已就绪的 X-ASR，用 CPU 运行 FP32 模型并常�
 
 ## 开发与维护
 
-[文档索引](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/README.md) · [产品需求](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/PRD.md) · [UI 交互规范](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/UI.md) · [架构与技术决策](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/ARCHITECTURE.md) · [开发与排障](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/MAINTENANCE.md) · [更新记录](CHANGELOG.md) · [最新版下载](https://github.com/ChosenEcho/dsh-local-dictation/releases/latest)
+[文档索引](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/README.md) · [产品需求](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/PRD.md) · [UI 交互规范](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/UI.md) · [架构与技术决策](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/ARCHITECTURE.md) · [开发与排障](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/MAINTENANCE.md) · [更新记录](CHANGELOG.md) · [最新版下载](https://github.com/ChosenEcho/dsh-local-dictation/releases/latest)
 
 仓库和发布包已含构建产物。开发时在 Windows x64 上使用 Node.js 24 和 npm，在仓库根目录运行以下命令。
 
@@ -101,6 +94,6 @@ npm.cmd run build
 npm.cmd test
 ```
 
-完整回归在 Git 工作树根目录运行 `npm.cmd run regression`，需要 Python 3.12 和 PyYAML，见[测试说明](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/testing.md)。本地识别测试 `npm.cmd run test:asr` 另需自行准备模型和测试录音，仓库不分发这两项。
+完整回归在 Git 工作树根目录运行 `npm.cmd run regression`，需要 Python 3.12 和 PyYAML，见[测试说明](https://github.com/ChosenEcho/dsh-local-dictation/blob/alpha/docs/testing.md)。本地识别测试 `npm.cmd run test:asr` 另需自行准备模型和测试录音，仓库不分发这两项。
 
 由 ChosenEcho 维护的第三方插件 · [MIT 许可证](LICENSE) · [模型与依赖的第三方许可](THIRD-PARTY-NOTICES.md)

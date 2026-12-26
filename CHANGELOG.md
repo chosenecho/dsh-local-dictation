@@ -1,5 +1,9 @@
 # 更新记录
 
+## alpha 分支（未发布）
+
+- 适配 DSH `0.4.0-alpha.2`，同步 Typert 与 LLM 依赖，使用 `remote:dictation` 注入听写服务。包名、产品版本与听写协议保持不变。
+
 ## [0.3.0](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.3.0) · 2026-12-26
 
 - 本地听写更名为一起听写（Dictate Together），源码包改为 `dsh-voice-input-together`。旧版本继续使用 `dsh-local-dictation`。请勿并装，见[迁移与回退](README.md#安装)。

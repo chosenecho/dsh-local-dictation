@@ -9,7 +9,7 @@ python -m pip install PyYAML==6.0.2
 npm run regression
 ```
 
-[独立执行器](../tests/regression/run.py)复制 Git 已跟踪及未忽略的新文件到临时目录。只在副本中用 npm ci 安装锁定依赖，首次运行需要能访问依赖源。不读取个人 DSH 配置，不要求模型、麦克风或其他插件仓。按[覆盖表](coverage.md)核对 L0–L2。合并请求与 main 推送通过[本仓 CI](../.github/workflows/test.yml)执行相同命令。
+[独立执行器](../tests/regression/run.py)复制 Git 已跟踪及未忽略的新文件到临时目录。只在副本中用 npm ci 安装锁定依赖，首次运行需要能访问依赖源。不读取个人 DSH 配置，不要求模型、麦克风或其他插件仓。按[覆盖表](coverage.md)核对 L0–L2。合并请求以及 main、alpha 分支推送通过[本仓 CI](../.github/workflows/test.yml)执行相同命令。
 
 - 平时用 `npm test` 快速定位失败。主动修改源码后运行 `npm run build` 更新产物，复查差异再执行完整回归。
 - 命令退出 0 且 `.regression/report.json` 显示 PASS 才通过。检查每步退出码、构建差异、用例状态、基线差异及包摘要。执行器另跑 8 项基线自检，不计入产品用例。

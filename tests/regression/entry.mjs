@@ -1,4 +1,4 @@
-// Load the actual npm archive. Only DSH's registration services are substituted.
+// Load the actual npm archive. Simulate DSH, React and browser services.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -8,32 +8,44 @@ const pkg = JSON.parse(readFileSync('package.json'))
 const installed = name => import(pathToFileURL(resolve(pkg.exports[name])).href)
 const slots = [], locales = [], shortcuts = [], modules = []
 globalThis.location = new URL('http://127.0.0.1/')
-globalThis.window = {
+let mounted, renderActivity
+globalThis.window = Object.assign(new EventTarget(), {
   __ModuleLoader__: {load: spec => modules.push(spec)},
-  addEventListener() {}, removeEventListener() {},
-}
-globalThis.document = {
+  Highlight: class {},
+})
+globalThis.document = Object.assign(new EventTarget(), {
   querySelectorAll: () => [], createElement: () => ({dataset: {}, remove() {}}),
   head: {append() {}, appendChild() {}},
-}
+})
 const ctx = {
-  effect: f => f(), on() {}, inject: (_, f) => f(ctx),
+  effect: f => f(), on() {}, inject: (keys, f) => {
+    assert.equal(mounted.package, pkg.name)
+    assert.deepEqual(keys, ['remote:dictation', 'slots', 'shortcuts', 'modelDirectories'])
+    return f(ctx)
+  },
   slots: {
     inject: (_, f) => f(),
     register(spec, render) {
       assert.equal(typeof render, 'function')
+      renderActivity = render
       slots.push(spec)
     },
   },
   locale: {register: (id, dict) => locales.push({id, dict}), bind: () => key => key},
-  shortcuts: {register: s => shortcuts.push(s)},
-  remote: {$mount: async () => () => {}},
+  shortcuts: {catalog: {getSnapshot: () => []}, register: s => shortcuts.push(s)},
+  remote: {$mount: async info => { mounted = info; return () => {} }},
 }
 await installed('./client')
 assert.deepEqual(modules.map(m => m.id), [pkg.name])
 const client = modules[0].factory(name => {
   assert.ok(['react', 'react-dom'].includes(name), name)
-  return {}
+  return {
+    createElement: (_, props) => props,
+    useState: value => [value, () => {}],
+    useRef: current => ({current}),
+    useSyncExternalStore: (_, read) => read(),
+    useLayoutEffect() {},
+  }
 })
 await client.apply(ctx)
 assert.deepEqual(locales.map(x => x.id), [pkg.name])
@@ -47,3 +59,64 @@ assert.deepEqual(shortcuts[0].defaults, {
 })
 assert.ok(host.default.inject.includes('typert') && host.default.inject.includes('llm'))
 assert.equal(typeof host.default.prototype.listen, 'function')
+assert.equal(slots[0].priority, -10)
+assert.deepEqual(mounted.descriptors.map(d => d.id), [pkg.name + '#dictation/listen'])
+const listen = mounted.methods['dictation/listen']
+assert.equal(listen.mode, 'stream')
+assert.equal(listen.service, 'localDictation')
+const signal = new AbortController().signal
+const ticket = crypto.randomUUID()
+const input = {sessionId: 'session', ticket}
+assert.equal(listen.invoke({dictation: {listen(...args) {
+  assert.deepEqual(args, ['session', ticket, signal])
+  return 'stream'
+}}}, input, signal), 'stream')
+assert.equal(listen.uplink.codec.create().safeParse({audioEnd: true}).success, true)
+assert.equal(listen.uplink.codec.create().safeParse({seq: 0, pcm: 'AAAA'}).success, false)
+
+// Hold the preflight open. No network, microphone, or renderer is involved.
+globalThis.Node = {DOCUMENT_POSITION_FOLLOWING: 4}
+globalThis.MutationObserver = class { observe() {} disconnect() {} }
+globalThis.CSS = {highlights: new Map()}
+let pending
+globalThis.fetch = (_, {signal}) => new Promise((_, reject) => {
+  pending = signal
+  signal.addEventListener('abort', () => reject(signal.reason), {once: true})
+})
+ctx.modelDirectories = {directoryFor: () => ({store: {getSnapshot: () => ({status: 'idle'})}, load: async () => {}})}
+const editor = Object.assign(new EventTarget(), {
+  isContentEditable: true, isConnected: true, childNodes: [], closest: () => null,
+})
+document.activeElement = editor
+const modelButton = new EventTarget()
+const send = Object.assign(new EventTarget(), {
+  contains: el => el === send,
+  setAttribute(key) { this.blocked = key },
+  removeAttribute(key) { assert.equal(key, this.blocked); this.blocked = null },
+})
+const action = {closest: () => null, contains: () => false,
+  compareDocumentPosition: el => el === send ? 4 : 2}
+const card = {contains: el => el === editor, querySelector: () => editor,
+  querySelectorAll: selector => selector === 'button[aria-busy]' ? [modelButton, send] : []}
+const control = renderActivity({sessionId: 'session', locked: false,
+  useInput: select => select({phase: 'plain', draftRev: 0, attachmentIds: []}),
+  inputActions: {captureInsertion: () => ({start: 0, end: 0, draftRev: 0})}})
+control.anchor.current = {closest: selector => selector === '.ds-voice' ? action : card}
+const starting = control.toggle()
+assert.equal(send.blocked, 'data-dictation-blocked')
+function allowed(type, target, key, repeat = false) {
+  const event = Object.assign(new Event(type, {cancelable: true}), {key, repeat})
+  Object.defineProperty(event, 'target', {value: target})
+  return window.dispatchEvent(event)
+}
+assert.equal(allowed('click', send), false)
+assert.equal(allowed('click', modelButton), true)
+assert.equal(allowed('keydown', editor, 'Enter'), false)
+assert.equal(allowed('keydown', editor, 'Escape'), false)
+await starting
+assert.ok(pending.aborted)
+assert.equal(send.blocked, null)
+assert.equal(allowed('click', send), true)
+assert.equal(allowed('keydown', editor, 'Enter', true), false)
+allowed('keyup', editor, 'Enter')
+assert.equal(allowed('keydown', editor, 'Enter'), true)

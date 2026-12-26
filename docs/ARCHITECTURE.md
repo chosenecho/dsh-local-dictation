@@ -4,7 +4,7 @@
 
 插件通过 DSH 的输入框插槽、双向流和现有模型服务完成听写。客户端采集麦克风音频并持有草稿写入权，位于同一台设备的 Host 管理识别会话和文本请求，独立进程运行 X-ASR。宿主本体无需修改。
 
-当前使用协议 v5。下文记录宿主接口、消息顺序和[听写交互架构](#听写交互架构)。客户端与 Host 必须一起升级。
+本分支面向 DSH `0.4.0-alpha.2`，听写协议仍为 v5。下文记录宿主接口、消息顺序和[听写交互架构](#听写交互架构)。客户端与 Host 必须一起升级。
 
 ## 已采纳的架构决策
 
@@ -23,7 +23,7 @@
 | [插件清单](../package.json) · [Host 配置](../cordis.patch.yml) | 定义客户端入口、平台和 Host 装载方式。客户端依赖会话输入组件 |
 | [客户端](../client/dictation.ts) · [控件](../client/controls.ts) | `slots.register` 向 `conversation.input.activity` 单槽注册，优先级 −10。`shortcuts.register` 注册 `dictation.toggle`。用 `useInput`、`locked` 判断输入状态 |
 | [草稿](../client/draft.ts) | `captureInsertion()` 捕获范围和 `draftRev`。`insertText` 写入前核对版本和预期内容，DOM Range 只负责显示 |
-| [共享协议](../contract.ts) · [Host](../host/session.ts) | `remote.$mount` 对接 `TypertRemoteService`。`dictation/listen` 绑定会话资源，`sessionQuery.observeSession` 确认会话 |
+| [共享协议](../contract.ts) · [Host](../host/session.ts) | `remote.$mount` 挂载后注入 `remote:dictation`，通过 `ctx.remote.dictation.listen` 调用 `TypertRemoteService`。`dictation/listen` 绑定会话资源，`sessionQuery.observeSession` 确认会话 |
 | [文本整理](../host/cleanup.ts) | 客户端从 `modelDirectories` 读取当前选择。Host 用活动 Agent 或会话投影复核，通过 `llm.prepareCall` 发起辅助请求，不创建会话回合 |
 
 ### 界面语言
