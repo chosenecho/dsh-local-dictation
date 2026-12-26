@@ -4,7 +4,7 @@
 
 Press `Ctrl+M` in a DeepSeek Harness (DSH) conversation to start dictating. X-ASR transcribes speech on your device as you talk. Pause, correct yourself, and keep going. **Only after you stop does the current conversation model edit the full transcript.** You can revise the draft before sending it. The plugin never sends messages automatically.
 
-Works on **Windows x64**. Tested on DSH Desktop `0.3.0-rc.4`. Dictate in Mandarin, English, or a mix of both. The plugin controls are in Chinese.
+Supports DeepSeek Harness Desktop `0.3.0-rc.1` through `0.3.0-rc.5` on **Windows x64**. Tested on `0.3.0-rc.4`. Dictate in Mandarin, English, or a mix of both. The plugin controls are in Chinese.
 
 **Project docs (in Chinese)** · [Product requirements](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/PRD.md) · [UI and interactions](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/UI.md) · [Architecture and decisions](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/ARCHITECTURE.md) · [Development and troubleshooting](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/MAINTENANCE.md)
 
@@ -23,7 +23,7 @@ https://raw.githubusercontent.com/ChosenEcho/dsh-local-dictation/main/index.json
 You can also install a specific version by entering this Git URL in the DSH plugin installer.
 
 ```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.2.2
+git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.2.3
 ```
 
 **On first use**, click the microphone and follow the prompt to download [X-ASR-zh-en](https://huggingface.co/GilgameshWind/X-ASR-zh-en) (about **615 MB**). Once verification finishes, click the microphone again and grant microphone access when prompted. Installing dependencies and downloading the model require an internet connection. Transcription works offline after setup.

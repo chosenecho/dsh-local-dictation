@@ -4,7 +4,7 @@
 
 在 DeepSeek Harness（DSH）的会话输入框里按 `Ctrl+M` 开始听写。X-ASR 在本机实时出字，你可以随时停顿、改口、继续说。**主动停止后，当前会话模型才会整理整段口述。** 草稿可以继续编辑，插件不会自动发送消息。
 
-支持 **Windows x64**，已在 DSH 桌面端 `0.3.0-rc.4` 上试用。可听写普通话、英语和中英混合内容，插件控件使用中文。
+支持 **Windows x64** 上的 DeepSeek Harness Desktop `0.3.0-rc.1` 至 `0.3.0-rc.5`，已在 `0.3.0-rc.4` 上试用。可听写普通话、英语和中英混合内容，插件控件使用中文。
 
 **项目文档**　[产品需求](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/PRD.md) · [UI 交互规范（v0.2.2）](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/UI.md) · [架构与技术决策](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/ARCHITECTURE.md) · [开发与排障](https://github.com/chosenecho/dsh-local-dictation/blob/main/docs/MAINTENANCE.md)
 
@@ -23,7 +23,7 @@ https://raw.githubusercontent.com/ChosenEcho/dsh-local-dictation/main/index.json
 也可以在 DSH 的插件安装入口使用 Git 地址安装指定版本。
 
 ```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.2.2
+git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.2.3
 ```
 
 **首次使用**时点击麦克风，按提示下载约 **615 MB** 的 [X-ASR-zh-en](https://huggingface.co/GilgameshWind/X-ASR-zh-en) 模型。模型就绪后再次点击麦克风，按系统提示授权。安装依赖和下载模型需要联网，之后可离线转写。

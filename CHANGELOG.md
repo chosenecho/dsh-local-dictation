@@ -1,5 +1,9 @@
 # 更新记录
 
+## [0.2.3](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.2.3) · 2026-12-26
+
+支持 DeepSeek Harness Desktop `0.3.0-rc.1` 至 `0.3.0-rc.5`。
+
 ## [0.2.2](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.2.2) · 2026-12-25
 
 ### 改进与修复
