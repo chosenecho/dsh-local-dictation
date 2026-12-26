@@ -117,8 +117,7 @@ async function* listen(ctx,state,inv,sid,signal){
     if(!raw.trim())raw=''
     if(!raw||!routeAvailable||performance.now()>=cutoff)return finalize()
     const cleanupSignal=AbortSignal.any([signal,cleanup.signal])
-    publish({type:'polishing',raw})
-    polish(ctx,sid,selection,raw,cleanupSignal).then(result=>finalize(result),()=>finalize())
+    polish(ctx,sid,selection,raw,cleanupSignal,()=>publish({type:'polishing',raw})).then(result=>finalize(result),()=>finalize())
   }
   const receive=e=>{
     if(e.id!==id||!active()||drained)return
@@ -163,7 +162,7 @@ async function* listen(ctx,state,inv,sid,signal){
           continue
         }
         if('routeAvailable' in frame){
-          routeAvailable=frame.routeAvailable&&!!(selection.model&&selection.provider)
+          routeAvailable=routeAvailable&&frame.routeAvailable
           if(!routeAvailable)fallback()
           continue
         }

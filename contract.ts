@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {createTypertRemoteInfo} from '@deepseek-ai/dsh-typert-protocol/remote-info'
-export const id='dsh-local-dictation'
+export const id='dsh-voice-input-together'
 function codec(name,schema){
   return {mode:'strict',typeSymbol:id+'#'+name,create:()=>schema}
 }

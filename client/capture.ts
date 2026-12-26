@@ -44,9 +44,9 @@ export async function capture(signal,send,fail,meter){
   signal.throwIfAborted()
   input=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
   if(closed){input.getTracks().forEach(t=>t.stop());signal.throwIfAborted()}
-  input.getAudioTracks()[0].onended=()=>{if(!closed&&!stopping)fail('麦克风已断开')}
+  input.getAudioTracks()[0].onended=()=>{if(!closed&&!stopping)fail('error.micDisconnected')}
   node=new AudioWorkletNode(audio,'dsh-pcm',{channelCountMode:'explicit',channelCount:1})
-  node.onprocessorerror=()=>fail('采集处理失败')
+  node.onprocessorerror=()=>fail('error.capture')
   let sum=0,samples=0
   node.port.onmessage=({data})=>{
    if(closed)return
@@ -65,7 +65,7 @@ export async function capture(signal,send,fail,meter){
       sum=samples=0
      }
     }
-   }catch{fail('听写传输中断')}
+   }catch{fail('error.transmission')}
   }
   const source=audio.createMediaStreamSource(input)
   source.connect(node).connect(audio.destination)
@@ -76,7 +76,7 @@ export async function capture(signal,send,fail,meter){
    source.disconnect()
    input.getTracks().forEach(t=>t.stop())
    node.port.postMessage('flush')
-   timer=setTimeout(()=>fail('录音收尾超时'),1500)
+   timer=setTimeout(()=>fail('error.captureTimeout'),1500)
   }
  }catch(e){release();throw e}
 }

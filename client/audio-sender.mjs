@@ -1,7 +1,9 @@
+import {DictationError} from './errors.mjs'
+
 // The worker acknowledges every five 10 ms frames. Keep the negotiated
 // in-flight limit independent of the local queue for scheduling stalls.
 export function audioSender(stream,limit,signal,onOverflow){
- if(!Number.isInteger(limit)||limit<5||limit>90)throw Error('音频接收窗口不足')
+ if(!Number.isInteger(limit)||limit<5||limit>90)throw new DictationError('error.window')
  const pending=[]
  let sent=0,ack=0,closing=false,ended=false
  signal.addEventListener('abort',()=>{pending.length=0;ended=true},{once:true})
@@ -29,7 +31,7 @@ export function audioSender(stream,limit,signal,onOverflow){
   },
   acknowledge(seq){
    if(ended||seq<=ack)return
-   if(!Number.isInteger(seq)||seq>sent)throw Error('音频回执异常')
+   if(!Number.isInteger(seq)||seq>sent)throw new DictationError('error.ack')
    ack=seq
    pump()
   }

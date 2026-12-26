@@ -1,24 +1,16 @@
+import {dictionaries,aliases} from './locales'
+import {DictationError,handleFailure} from './errors.mjs'
 import {Session} from './session.mjs'
 import {audioSender} from './audio-sender.mjs'
 import {Controls,installStyle} from './controls'
 const desktop=location.protocol==='dsh-app:' && location.host==='app'
-// Bump the scope if the data shared for editing changes.
-const approvalKey=(provider,model)=>'dsh-local-dictation:editing:v1:'+JSON.stringify([provider,model])
-const temporaryApprovals=new Set<string>()
-function approved(key:string){
- try{return localStorage.getItem(key)==='1'||temporaryApprovals.has(key)}
- catch{return temporaryApprovals.has(key)}
-}
-function remember(key:string){
- try{localStorage.setItem(key,'1')}
- catch{temporaryApprovals.add(key)}
-}
+import {approvalKey,approved,remember} from './approval.mjs'
 function local(signal,action='check'){
  return fetch('/dictation/local',{method:'POST',signal,redirect:'error',headers:{'X-Dictation-Client':desktop?'desktop':'web','X-Dictation-Model':action}})
 }
 import {createElement as h,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react'
-import {remote,protocol,stopBudget} from '../contract'
-import {makeDraft} from './draft'
+import {id,remote,protocol,stopBudget} from '../contract'
+import {makeDraft,undoTranscript} from './draft'
 import {capture} from './capture'
 
 function recent(chat){
@@ -35,9 +27,11 @@ function recent(chat){
  }
  return answer
 }
-export const inject=['remote','slots','shortcuts']
+export const inject=['remote','slots','shortcuts','locale']
 export async function apply(ctx){
  installStyle(ctx)
+ ctx.effect(()=>ctx.locale.register(id,dictionaries))
+ const label=ctx.locale.bind(id)
  const dispose=await ctx.remote.$mount(remote)
  ctx.on('dispose',dispose)
  await ctx.inject(['remote.dictation','slots','shortcuts','modelDirectories'],ctx=>{
@@ -56,10 +50,12 @@ export async function apply(ctx){
    window.removeEventListener('keyup',release,true)
    window.removeEventListener('blur',release)
   })
-  function Button({sessionId,inputActions,locked,onActiveChange,useInput,useConversation}){
+  function Button({t,sessionId,inputActions,locked,onActiveChange,useInput,useConversation}){
    const [status,set]=useState('idle')
    const [error,notice]=useState('')
    const ref=useRef(null),current=useRef(null)
+   const [entry,recover]=useState(null)
+   const owner=useRef(null),trigger=useRef(null)
    const [mode,setMode]=useState('')
    const [setup,prepare]=useState(null)
    const catalog=ctx.shortcuts.catalog
@@ -69,29 +65,61 @@ export async function apply(ctx){
 
    const chat=useConversation?.(s=>s.views.get('chat'))
    const phase=useInput(s=>s.phase)
+   const revision=useInput(s=>s.draftRev)
+   const attachments=useInput(s=>s.attachmentIds)
    useLayoutEffect(()=>{
     const button=ref.current
-    buttons.add(button)
+    buttons.add(button);recover(null)
     set('idle');notice('');setMode('');prepare(null)
-    return ()=>{buttons.delete(button);current.current?.finish(false,'',true)}
+    return ()=>{owner.current=null;buttons.delete(button);current.current?.finish(false,'',true)}
    },[sessionId])
-   useLayoutEffect(()=>{if(locked||phase!=='plain')current.current?.finish(false)},[locked,phase])
+   useLayoutEffect(()=>{
+    if(locked||phase!=='plain'||(owner.current&&owner.current.attachments!==attachments)){
+     owner.current=null
+     current.current?.finish(false)
+     recover(null);prepare(null)
+    }else{
+     const r=current.current
+     if(r?.draft&&!r.draft.valid())r.finish(false,'notice.manual')
+     if(entry&&!entry.valid())recover(null)
+    }
+   },[locked,phase,revision,attachments,entry])
+   useLayoutEffect(()=>{
+    if(!entry)return
+    const ctrl=new AbortController()
+    const clear=()=>recover(null)
+    const options={capture:true,signal:ctrl.signal}
+    window.addEventListener('keydown',e=>{if(undoTranscript(e,entry))clear()},options)
+    for(const type of ['beforeinput','compositionstart','paste','drop','cut'])
+     entry.editor.addEventListener(type,clear,options)
+    window.addEventListener('pagehide',clear,options)
+    return ()=>ctrl.abort()
+   },[entry])
+   function restore(){
+    if(entry?.restore())entry.editor.focus({preventScroll:true})
+    recover(null)
+   }
+   function returnFocus(){
+    if(document.activeElement?.closest('.ds-popup')||document.activeElement===ref.current)
+     (trigger.current?.isConnected?trigger.current:ref.current)?.focus({preventScroll:true})
+   }
    useLayoutEffect(()=>{
     if(!error)return
     const id=setTimeout(()=>notice(''),3000)
     return ()=>clearTimeout(id)
    },[error])
    function dismiss(){
-    if(status==='download')current.current?.finish(false,'已取消下载')
+    if(status==='download')current.current?.finish(false,'notice.canceled')
     prepare(null)
-    ref.current?.focus({preventScroll:true})
+    returnFocus()
    }
    function confirm(){
     if(locked||phase!=='plain'||active)return
     prepare(null)
     if(setup.kind==='consent'){
-     remember(setup.destination)
-     toggle(setup.span)
+     const persisted=remember(setup.destination)
+     returnFocus()
+     toggle(setup.span,!persisted)
     }else download(setup.destination)
    }
    async function download(destination){
@@ -101,7 +129,7 @@ export async function apply(ctx){
      if(signal.aborted)return
      ctrl.abort()
      active=current.current=null
-     if(!unmount){set('idle');prepare(null);notice(msg);ref.current?.focus({preventScroll:true})}
+     if(!unmount){set('idle');prepare(null);notice(msg);returnFocus()}
     }
     active=current.current={finish}
     set('download');notice('');prepare({kind:'download'})
@@ -118,34 +146,43 @@ export async function apply(ctx){
        if(data.failed)throw Error()
        if(signal.aborted)return
        if(data.done){
-        if(destination)remember(destination)
-        return finish(false,'模型已就绪')
+        return finish(false,destination&&!remember(destination)?'notice.readyTemporary':'notice.ready')
        }
        prepare({kind:'download',left:data.left,total:data.total})
       }
      }
      throw Error()
-    }catch{finish(false,'语音模型下载未完成')}
+    }catch{finish(false,'error.download')}
    }
-   async function toggle(span=null){
+   async function toggle(span=null,temporary=false){
     if(current.current)return current.current.stopRecording?.(stopBudget)
     if(locked||phase!=='plain')return
-    if(active)return notice('另一窗口正在听写')
+    if(active)return notice('error.otherWindow')
     const card=ref.current.closest('[data-composer-card]')
     const editor=card?.querySelector('[contenteditable=true]')
-    const r=new Session(set,(message,unmount)=>{
+    if(editor&&document.activeElement===document.body)editor.focus({preventScroll:true})
+    recover(null)
+    const token=owner.current={attachments}
+    const owns=()=>owner.current===token&&ref.current?.closest('[data-composer-card]')===card&&card?.contains(editor)
+    trigger.current=document.activeElement===editor?editor:ref.current
+    const r=new Session(set,(message,unmount,recovery)=>{
      if(current.current!==r)return
      active=current.current=null
-     if(!unmount){set('idle');notice(message);setMode('')}
+     if(!unmount){
+      if(ref.current?.closest('.ds-voice')?.contains(document.activeElement))editor?.focus({preventScroll:true})
+      set('idle');notice(message);setMode('')
+      recover(recovery??null)
+     }
     })
     const signal=r.signal
     active=current.current=r
-    notice('');prepare(null);set('starting')
-    let issue='无法定位听写输入框'
+    notice(temporary?'notice.temporary':'');prepare(null);set('starting')
+    let issue='error.editor'
     try{
-     if(!editor||(!desktop&&location.hostname!=='127.0.0.1'))throw Error('仅支持本机 DSH 输入框')
+     if(!desktop&&location.hostname!=='127.0.0.1')throw new DictationError('error.localOnly')
+     if(!editor)throw new DictationError('error.editor')
      const insertion=span??inputActions.captureInsertion()
-     const draft=r.draft=makeDraft(editor,inputActions,insertion)
+     const draft=r.draft=makeDraft(editor,inputActions,insertion,owns)
      const listen=(target,event,fn)=>target.addEventListener(event,fn,{capture:true,signal})
      listen(window,'pagehide',()=>r.finish())
      listen(document,'visibilitychange',()=>{if(document.hidden)r.finish()})
@@ -164,7 +201,7 @@ export async function apply(ctx){
      }
      const observer=new MutationObserver(protect)
      const toolbar=action.closest('[data-slot]')?.parentElement?.parentElement??card
-     observer.observe(toolbar,{childList:true})
+     observer.observe(toolbar,{childList:true,subtree:true})
      protect()
      signal.addEventListener('abort',()=>{
       observer.disconnect()
@@ -172,7 +209,7 @@ export async function apply(ctx){
      },{once:true})
      listen(window,'keydown',e=>{
       if(e.isComposing||e.keyCode===229)return
-      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();r.finish(true);return}
+      if(e.key==='Escape'&&!e.defaultPrevented&&!e.target.closest?.('[role=dialog],[role=menu],[role=listbox]')){e.preventDefault();e.stopImmediatePropagation();r.finish(true);return}
       if(e.key!=='Enter'||!card.contains(e.target))return
       if(e.target.closest('button')&&e.target.closest('button')!==sendButton()){
        if(action.contains(e.target))held=true
@@ -185,12 +222,12 @@ export async function apply(ctx){
       if(sendButton()?.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}
      })
      for(const type of ['beforeinput','compositionstart','paste','drop','cut'])listen(editor,type,()=>r.finish())
-     issue='听写未启动'
+     issue='error.start'
      if(snapshot().status==='idle')void directory.load().catch(()=>{})
      const res=await local(signal)
      signal.throwIfAborted()
-     if(res.status===409)throw Error('听写服务正忙')
-     if(!res.ok&&res.status!==428)throw Error('听写未启动')
+     if(res.status===409)throw new DictationError('error.busy')
+     if(!res.ok&&res.status!==428)throw new DictationError('error.start')
      const ticket=await res.text()
      signal.throwIfAborted()
      function selected(){
@@ -205,21 +242,26 @@ export async function apply(ctx){
       r.finish()
       prepare({kind:res.status===428?'install':'consent',mb:Math.ceil(Number(ticket)/1e6),
         resume:res.headers.get('X-Dictation-Resume')==='1',span:insertion,
-        destination:needsConsent?destination:null,model:needsConsent?provider+' / '+model:null})
+        destination:needsConsent?destination:null,model:route?provider+' / '+model:null})
       return
      }
-     editor.focus({preventScroll:true})
+     if(!draft.valid())throw new DictationError('error.draftChanged')
+     if(document.activeElement===ref.current)editor.focus({preventScroll:true})
      const context=(draft.nearby+'\n'+recent(chat)).slice(0,800)
      let available=!!route,configured=false
-     setMode(available?'':'仅转写')
+     setMode(available?'':'mode.unavailable')
      const off=directory.store.subscribe(()=>{
-      if(!route||signal.aborted)return
+      if(signal.aborted)return
       const next=selected()
+      if(!route)return
       if(next&&(next.model!==model||next.provider!==provider))
-       return r.finish(false,'模型已切换，已停止听写')
-      if(available===!!next)return
-      available=!!next
-      setMode(available?'':'模型暂不可用')
+       return r.finish(false,'error.modelChanged')
+      // DSH refreshes its catalog during locale changes. Loading alone does
+      // not revoke a confirmed route. The Host rechecks it before calling.
+      if(snapshot().status==='loading'&&!snapshot().pending)return
+      if(!available||next)return
+      available=false
+      setMode('mode.unavailable')
       if(configured)try{r.stream.send({routeAvailable:available})}catch{r.interrupt()}
      })
      signal.addEventListener('abort',off,{once:true})
@@ -228,17 +270,17 @@ export async function apply(ctx){
      for await(const e of stream){
       if(signal.aborted)return
       if(e.type==='ready'){
-       if(e.protocol!==protocol)throw Error('听写插件版本不一致')
+       if(e.protocol!==protocol)throw new DictationError('error.version')
        stream.send({provider,model,context})
        configured=true
        if(route&&!available)stream.send({routeAvailable:false})
        const audio={send:frame=>stream.send(frame),end:()=>stream.send({audioEnd:true})}
-       sender=audioSender(audio,e.window,signal,()=>r.interrupt('识别持续延迟'))
-       issue='麦克风不可用'
+       sender=audioSender(audio,e.window,signal,()=>r.interrupt('error.lag'))
+       issue='error.micUnavailable'
        r.listening(await capture(signal,sender.push,msg=>r.interrupt(msg),r.meter))
-       issue='听写中断'
+       issue='error.interrupted'
       }else if(e.type==='ack')sender.acknowledge(e.seq)
-      else if(e.type==='error')throw Error(r.stop?'听写中断':'语音模型加载失败')
+      else if(e.type==='error')throw new DictationError(r.stop?'error.interrupted':'error.load')
       else{
        r.accept(e)
        if(e.type==='partial')await new Promise(resolve=>setTimeout(resolve,0))
@@ -247,16 +289,14 @@ export async function apply(ctx){
      r.interrupt()
     }catch(e){
      if(signal.aborted)return
-     const reason={NotAllowedError:'麦克风未授权',NotReadableError:'麦克风不可用',NotFoundError:'未找到麦克风'}[e.name]
-     if(r.stop&&(!/^[一-龥]/.test(e.message)||e.message==='听写中断'))return r.interrupt()
-     r.finish(false,reason??(/^[一-龥]/.test(e.message)?e.message.slice(0,60):issue))
+     handleFailure(r,e,issue)
     }
    }
-   return h(Controls,{anchor:ref,status,error,toggle:()=>toggle(),dismiss,confirm,setup,onActiveChange,
-     meter:current.current?.meter,mode,original:()=>current.current?.useOriginal(),locked:locked||phase!=='plain',shortcut})
+   return h(Controls,{t,anchor:ref,status,error,toggle:()=>toggle(),dismiss,confirm,setup,onActiveChange,
+     meter:current.current?.meter,mode,restore:entry?restore:null,original:()=>current.current?.useOriginal(),locked:locked||phase!=='plain',shortcut})
   }
-  ctx.effect(()=>ctx.slots.inject(name,()=>ctx.slots.register({name,priority:-10},Button)))
-  ctx.effect(()=>ctx.shortcuts.register({id:'dictation.toggle',aliases:['语音输入','听写'],label:()=> '本地听写',regions:['editable','page'],modals:[],
+  ctx.effect(()=>ctx.slots.inject(name,()=>ctx.slots.register({name,priority:-10,locale:id},Button)))
+  ctx.effect(()=>ctx.shortcuts.register({id:'dictation.toggle',aliases,label:()=>label('shortcut.toggle'),regions:['editable','page'],modals:[],
     defaults:{'web:windows':{code:'KeyM',modifiers:['primary','shift']},'desktop:windows':{code:'KeyM',modifiers:['primary']}},
     resolve:()=>{
      const button=[...buttons].find(b=>b.closest('[data-composer-card]')?.contains(document.activeElement))

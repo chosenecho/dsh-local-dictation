@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "package": "dsh-voice-input-together",
+  "cases": {
+    "tests/audio-sender.test.mjs": [
+      "cancel discards queued audio and ignores late ack",
+      "persistent overload terminates exactly once and never skips frames silently",
+      "short stall followed by stop preserves ordered audio including short tail"
+    ],
+    "tests/dictation.test.mjs": [
+      "Esc 只撤回听写范围并恢复原选区，手改后拒绝写入",
+      "取消麦克风权限等待后，迟到的音轨立即停止",
+      "快速定稿后按钮与 Ctrl+Z 各自只恢复一次，保留尾字、引用和前后文字",
+      "收尾超时保留可见文字，整理超时保留完整原文，旧流无法再写",
+      "无改动和回退不提供恢复，跨引用与跨行选区开麦前拒绝",
+      "沿用旧授权，区分接收方，存储不可写时仅本次运行复用",
+      "活动区统一报告忙碌状态，窄窗恢复释放普通命令，使用原文从整理起算",
+      "澄清后恢复同文、发送、切会话、锁定和失去范围均不能复用旧恢复"
+    ],
+    "tests/locales.test.mjs": [
+      "every DSH locale has the same messages and placeholders",
+      "market, shortcut and standalone index agree in all eight languages",
+      "only known errors select a specific message, independent of error text",
+      "runtime message keys match the client dictionaries"
+    ],
+    "tests/session.test.mjs": [
+      "an interruption keeps the original reason when visible text survives",
+      "仅转写不进入整理，空录恢复选区",
+      "原文已选，忽略重复点击、迟到响应及结束事件",
+      "整理已定稿，迟到点击与 Esc 都无效",
+      "整理时中断使用完整原文，Esc 与手动接管分别撤回和保留"
+    ]
+  },
+  "testSources": {
+    "tests/audio-sender.test.mjs": "84c7e286ca80fd69fc96560027170a4ab4d46811c00ea089c701d292530e56c2",
+    "tests/dictation.test.mjs": "76e01592f9dac12cf5e025e1944e8c664dbc8838555343cdf45ed707bd59718a",
+    "tests/locales.test.mjs": "ab1038a72061ec592a94b2d6772b257addb42ecf05860faf2c01749995891875",
+    "tests/regression/checks.py": "b86d0adb41a75069a25b318b67dc874f4c8eddf2df2c67f49d09ea0e7553ee2c",
+    "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
+    "tests/regression/entry.mjs": "91cb90e3eaed822fe98f247a1054d17a7371c5c42953c92f7c5da3d347bc0dac",
+    "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
+    "tests/regression/run.py": "83bdd6dd115e8bcae2e46dd5e0ef6c6c3e0da4be7c23740f9eac43598d7649d8",
+    "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f",
+    "tests/session.test.mjs": "5015aec6a4569402c4f089e16395685a63cb40745cbacbcc1a8f7cb2e6b49d72"
+  }
+}

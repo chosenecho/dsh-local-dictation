@@ -1,19 +1,37 @@
 {
   "format": 1,
   "title": {
-    "en": "Local Dictation for DSH",
-    "zh": "DSH 本地听写"
+    "en": "Dictate Together · DSH",
+    "zh": "一起听写 · DSH",
+    "ja": "一緒に音声入力 · DSH",
+    "es": "Dictar juntos · DSH",
+    "fr": "Dicter ensemble · DSH",
+    "de": "Gemeinsam diktieren · DSH",
+    "ru": "Диктуем вместе · DSH",
+    "pt": "Ditar juntos · DSH"
   },
   "plugins": [
     {
       "name": "dsh-local-dictation",
       "title": {
         "en": "Local Dictation",
-        "zh": "本地听写"
+        "zh": "本地听写",
+        "ja": "ローカル音声入力",
+        "es": "Dictado local",
+        "fr": "Dictée locale",
+        "de": "Lokales Diktat",
+        "ru": "Локальная диктовка",
+        "pt": "Ditado local"
       },
       "description": {
         "en": "Dictate in Chinese or English. Your chat model cleans up the text when you stop.",
-        "zh": "中英文实时转写，结束听写后自动整理。"
+        "zh": "中英文实时转写，结束听写后自动整理。",
+        "ja": "中国語と英語をリアルタイムで文字起こしし、停止後に会話モデルが文章を整えます。",
+        "es": "Dicta en chino o inglés. Al parar, el modelo del chat revisa el texto.",
+        "fr": "Dictez en chinois ou en anglais. À l’arrêt, le modèle de la conversation révise le texte.",
+        "de": "Diktiere auf Chinesisch oder Englisch. Nach dem Stoppen überarbeitet das Chatmodell den Text.",
+        "ru": "Диктуйте на китайском или английском. После остановки модель чата отредактирует текст.",
+        "pt": "Dite em chinês ou inglês. Ao parar, o modelo da conversa revisa o texto."
       },
       "author": "ChosenEcho",
       "homepage": "https://github.com/ChosenEcho/dsh-local-dictation#readme",

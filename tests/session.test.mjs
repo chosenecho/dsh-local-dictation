@@ -46,11 +46,11 @@ test('仅转写不进入整理，空录恢复选区',t=>{
  const empty=recording(t)
  empty.r.draft.hasText=false
  empty.r.accept({type:'done'})
- assert.deepEqual(empty.events,['undo','未听到语音'])
+ assert.deepEqual(empty.events,['undo','notice.noSpeech'])
 })
 test('整理时中断使用完整原文，Esc 与手动接管分别撤回和保留',t=>{
  for(const [action,expected] of [
-  [r=>r.interrupt(),['整段含尾字','keep','未整理，已保留原转写']],
+  [r=>r.interrupt(),['整段含尾字','keep','notice.original']],
   [r=>r.finish(true),['undo','']],
   [r=>r.finish(),['keep','']]
  ]){
@@ -60,4 +60,10 @@ test('整理时中断使用完整原文，Esc 与手动接管分别撤回和保�
   r.accept(reply)
   assert.deepEqual(events,['polishing',...expected])
  }
+})
+
+test('an interruption keeps the original reason when visible text survives',t=>{
+ const {r,events}=recording(t)
+ r.interrupt('error.micDisconnected')
+ assert.deepEqual(events,['keep',{key:'notice.kept',reason:'error.micDisconnected'}])
 })

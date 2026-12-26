@@ -26,6 +26,8 @@ research/
 !/docs/UI.md
 !/docs/ARCHITECTURE.md
 !/docs/MAINTENANCE.md
+!/docs/README.md
+!/docs/testing.md
 tests/evidence/
 tests/*.py
 !tests/harness.py
@@ -36,3 +38,5 @@ __pycache__/
 .DS_Store
 .vscode/
 .idea/
+!/docs/coverage.md
+/.regression/

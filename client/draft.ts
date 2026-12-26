@@ -1,3 +1,5 @@
+import {DictationError} from './errors.mjs'
+
 /** Detect offsets use UTF-16, one unit per chip, line break or block gap. */
 function projection(editor){
  let text=''
@@ -15,13 +17,13 @@ function projection(editor){
  return {text,leaves}
 }
 
-export function makeDraft(editor,actions,span=actions.captureInsertion()){
- if(span.draftRev!==actions.captureInsertion().draftRev)throw Error('草稿已变化，请重新开始听写')
+export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()=>true){
+ if(span.draftRev!==actions.captureInsertion().draftRev)throw new DictationError('error.draftRestart')
  const {start,end}=span
  const initial=projection(editor).text
  const original=initial.slice(start,end)
- if(end>initial.length||original.includes('\ufffc')||original.includes('\n'))throw Error('当前选区不支持听写')
- if(!CSS.highlights||!window.Highlight)throw Error('当前浏览器不支持淡显')
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||end>initial.length||original.includes('\ufffc')||original.includes('\n'))throw new DictationError('error.selection')
+ if(!CSS.highlights||!window.Highlight)throw new DictationError('error.highlight')
  const parts=new Map<number,string>()
  let expected=initial,revision=span.draftRev,dirty=false,closed=false
  let length=0,committed=false
@@ -47,17 +49,18 @@ export function makeDraft(editor,actions,span=actions.captureInsertion()){
  const observer=new MutationObserver(paint)
  observer.observe(editor,{subtree:true,childList:true,characterData:true})
  function checkRange(){
-  if(closed||!editor.isConnected||actions.captureInsertion().draftRev!==revision||projection(editor).text!==expected)
-   throw Error('草稿已变化，已停止听写')
+  if(closed||!owns()||!editor.isContentEditable||!editor.isConnected||actions.captureInsertion().draftRev!==revision||projection(editor).text!==expected)
+   throw new DictationError('error.draftChanged')
  }
  function write(text,from,to){
   checkRange()
-  if(!actions.insertText(text,{start:from,end:to,draftRev:revision}))throw Error('无法更新当前选区')
+  if(!actions.insertText(text,{start:from,end:to,draftRev:revision}))throw new DictationError('error.write')
   dirty=true
   expected=expected.slice(0,from)+text+expected.slice(to)
   revision=actions.captureInsertion().draftRev
  }
  return {
+  valid(){try{checkRange();return true}catch{return false}},
   get hasText(){return length>0},
   nearby:initial.slice(Math.max(0,start-100),start)+'｜'+initial.slice(end,end+100),
   updatePartial({segment,text}){
@@ -73,7 +76,7 @@ export function makeDraft(editor,actions,span=actions.captureInsertion()){
    observer.takeRecords()
    paint()
   },
-  commitAll({text}){
+  commitAll({text,raw}){
    if(closed||committed)return
    const oldEnd=dirty?start+length:end
    if(expected.slice(start,oldEnd)===text)checkRange()
@@ -82,6 +85,7 @@ export function makeDraft(editor,actions,span=actions.captureInsertion()){
    committed=true
    parts.clear()
    paint()
+   if(raw&&raw!==text)return recovery(editor,actions,owns,revision,start,text,raw)
   },
   close(undo){
    try{
@@ -89,7 +93,7 @@ export function makeDraft(editor,actions,span=actions.captureInsertion()){
     if(undo&&original){
      checkRange()
      const restore=()=>{
-      if(!editor.isConnected||actions.captureInsertion().draftRev!==revision)return
+      if(!owns()||document.activeElement!==editor||!editor.isConnected||actions.captureInsertion().draftRev!==revision)return
       const {text,leaves}=projection(editor)
       if(text!==initial)return
       const first=leaves.find(({node,at})=>at<=start&&start<at+node.length)
@@ -102,4 +106,29 @@ export function makeDraft(editor,actions,span=actions.captureInsertion()){
    finally{closed=true;observer.disconnect();CSS.highlights.delete(key);style.remove()}
   }
  }
+}
+
+// Retain only this round's two strings. A matching string alone cannot revive a stale revision.
+function recovery(editor,actions,owns,draftRev,start,text,raw){
+ let used=false
+ const end=start+text.length
+ function valid(){
+  return !used&&owns()&&editor.isConnected&&editor.isContentEditable&&
+   actions.captureInsertion().draftRev===draftRev&&projection(editor).text.slice(start,end)===text
+ }
+ return {editor,valid,restore(){
+  if(!valid())return false
+  used=true
+  return actions.insertText(raw,{start,end,draftRev})
+ }}
+}
+
+export function undoTranscript(event,entry){
+ if(!entry||event.defaultPrevented||event.isComposing||event.keyCode===229||!event.ctrlKey||
+    event.altKey||event.shiftKey||event.metaKey||event.repeat||
+    !(event.code==='KeyZ'||event.key?.toLowerCase()==='z')||!entry.editor.contains(event.target))return false
+ if(!entry.restore())return false
+ event.preventDefault()
+ event.stopImmediatePropagation()
+ return true
 }

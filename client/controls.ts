@@ -20,13 +20,22 @@ const css=`
 .ds-original:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
 .ds-voice[data-small]{gap:6px}
 .ds-voice[data-small] .ds-wave{gap:2px}
+.ds-voice[data-small] .ds-meter{gap:5px}
+.ds-voice[data-narrow] .ds-wave{gap:1px}
+.ds-voice[data-narrow] .ds-wave i{width:2px}
+.ds-voice[data-small] .ds-original,.ds-voice[data-small] .ds-stage{white-space:normal;line-height:15px;overflow-wrap:anywhere;text-align:center}
+.ds-voice[data-small] .ds-stage{max-width:26vw}
+.ds-voice[data-small] .ds-original{max-width:38vw}
+.ds-voice[data-small] .ds-restore{max-width:min(30vw,110px)}
 .ds-popup{position:fixed;z-index:10000;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(330px,calc(100vw - 24px));padding:8px 13px;border-radius:12px;background:var(--dsw-specific-input-major,Canvas);color:var(--dsw-alias-label-primary,CanvasText);box-shadow:var(--dsw-elevation-soft,0 0 0 1px #8883,0 4px 16px #0002);font:13px/1.6 var(--dsw-font-family,system-ui);overflow-wrap:anywhere}
 .ds-popup[data-panel]{pointer-events:auto;padding:18px;width:322px;border-radius:18px;max-height:65vh;overflow:auto}
 .ds-popup strong{font-size:15px}
 .ds-popup p{margin:7px 0 12px;color:var(--dsw-alias-label-secondary,inherit)}
 .ds-popup small{font-size:12px;display:block;border-top:1px solid var(--dsw-alias-border-l2,#8883);padding-top:10px;margin-top:12px}
 .ds-detail,.ds-buttons{display:flex;gap:8px;justify-content:space-between}
-.ds-buttons{justify-content:flex-end;margin-top:12px}
+.ds-detail span{text-align:end}
+.ds-buttons{justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.ds-buttons button{max-width:100%;white-space:normal;text-wrap:balance;overflow-wrap:anywhere}
 .ds-popup button{padding:6px 12px;border-radius:9px}
 .ds-popup .ds-confirm,.ds-popup .ds-confirm:hover{color:white;background:#4176e6}
 .ds-popup progress{display:block;width:100%;margin:14px 0 6px;accent-color:#4176e6;height:8px}
@@ -62,7 +71,7 @@ function Popup({anchor,panel,children,dismiss,title}){
   window.addEventListener('scroll',place,options)
   if(panel){
    window.addEventListener('pointerdown',e=>{if(panel!=='download'&&!el.contains(e.target)&&!button.contains(e.target))close.current()},options)
-   window.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close.current();button.focus()}},options)
+   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&e.keyCode!==229&&!e.defaultPrevented){e.preventDefault();e.stopImmediatePropagation();close.current()}},options)
    el.querySelector('.ds-confirm,button:last-child')?.focus({preventScroll:true})
   }
   return ()=>{observer.disconnect();ctrl.abort()}
@@ -92,28 +101,30 @@ function Meter({meter}){
   h('time',{ref:clock}))
 }
 
-function Panel({anchor,setup,dismiss,confirm}){
+function Panel({t,anchor,setup,dismiss,confirm}){
  const {kind,model,mb,left,total,resume}=setup
  const busy=kind==='download',consent=kind==='consent'
- const title=busy?'正在下载语音模型':consent?'自动整理听写内容':'下载离线语音模型'
- const privacy=model&&('录音不上传。停止后，转写全文和上下文会发给 '+model+' 整理。远程调用可能计费，发送后无法撤回。')
- const action=resume?'继续下载':'下载模型'
+ const title=t(busy?'download.title':consent?'setup.consent':'setup.title')
+ const privacy=model&&t('setup.privacy',{model})
+ const action=consent?'action.start':model?(resume?'action.resumeEdit':'action.downloadEdit'):
+  (resume?'action.resume':'action.download')
  const detail=(name,value)=>h('div',{className:'ds-detail'},name,h('span',null,value))
  const progress=total?Math.max(0,1-left/total):undefined
  return h(Popup,{anchor,panel:kind,title,dismiss},
   h('strong',null,title),
-  busy?h('div',null,h('progress',{value:progress,max:1}),
-   total?detail(left?Math.floor((total-left)/1e6)+' / '+Math.ceil(total/1e6)+' MB':'正在校验',Math.floor(progress*100)+'%'):'正在准备'):
+  busy?h('div',null,h('progress',{value:progress,max:1,'aria-label':title}),
+   total?detail(left?t('download.progress',{done:Math.floor((total-left)/1e6),total:Math.ceil(total/1e6)}):
+    t('download.verifying'),Math.floor(progress*100)+'%'):t('download.preparing')):
   consent?h('p',null,privacy):h('div',null,
-   h('p',null,'X-ASR 支持中英文混合听写。'),
-   detail(resume?'剩余下载':'下载大小','约 '+mb+' MB'),
-   detail('来源','Hugging Face / GilgameshWind'),privacy&&h('small',null,privacy)),
+   h('p',null,t('setup.languages')),
+   detail(t(resume?'setup.remaining':'setup.size'),t('setup.about',{mb})),
+   detail(t('setup.source'),'Hugging Face / GilgameshWind'),h('small',null,privacy||t('mode.unavailable'))),
   h('div',{className:'ds-buttons'},
-   h('button',{type:'button',onClick:dismiss},busy?'取消':'稍后'),
-   !busy&&h('button',{type:'button',className:'ds-confirm',onClick:confirm},consent?'开始听写':model?(resume?'续传并启用整理':'下载并启用整理'):action)))
+   h('button',{type:'button',onClick:dismiss},t(busy?'action.cancel':'action.later')),
+   !busy&&h('button',{type:'button',className:'ds-confirm',onClick:confirm},t(action))))
 }
 
-export function Controls({anchor,status,error,toggle,dismiss,locked,shortcut,setup,confirm,meter,mode,original,onActiveChange}){
+export function Controls({t,anchor,status,error,toggle,dismiss,locked,shortcut,setup,confirm,meter,mode,original,restore,onActiveChange}){
  const [width,resize]=useState(800),[slow,delay]=useState(false),[showTip,tip]=useState(false)
  const [result,announce]=useState('')
  const idle=status==='idle',live=status==='listening',busy=status==='download'
@@ -131,7 +142,7 @@ export function Controls({anchor,status,error,toggle,dismiss,locked,shortcut,set
   return ()=>onActiveChange?.(false)
  },[expanded,onActiveChange])
  useLayoutEffect(()=>{
-  if(live)announce('听写已结束')
+  if(live)announce('a11y.ended')
   if(preparing||error)announce('')
  },[status,error])
  useLayoutEffect(()=>{
@@ -141,20 +152,26 @@ export function Controls({anchor,status,error,toggle,dismiss,locked,shortcut,set
   return ()=>clearTimeout(t)
  },[status])
  const canKeep=polish&&slow
- const stage=live?mode:polish?(small?'整理中':'正在整理'):ending?(small?'收尾中':'正在收尾'):busy?'正在下载':preparing&&slow?'正在加载':''
- const label=idle?'开始听写':live?'停止听写':ending?stage:busy?'取消下载':'取消准备'
- const description=idle?[label,shortcut].filter(Boolean).join('　'):live?'停止听写　Enter':ending?'麦克风已关闭':'Esc 取消'
- const message=error||(showTip?description:'')
- return h('div',{className:'ds-voice','data-small':small?'':undefined},
-  stage&&h('span',{'aria-hidden':true},stage),
+ const stageKey=live?mode:polish?(small?'status.editingShort':'status.editing'):
+  ending?(small?'status.finishingShort':'status.finishing'):busy?'status.downloading':preparing&&slow?'status.loading':''
+ const stage=stageKey?t(stageKey):''
+ const label=ending?stage:t(idle?'action.start':live?'action.stop':busy?'action.cancelDownload':'action.cancelSetup')
+ const hint=key=>key?t('hint.shortcut',{action:label,key}):label
+ const description=idle?hint(shortcut):live?hint('Enter'):t(ending?'hint.closed':'hint.cancel')
+ const message=error?(typeof error==='string'?t(error):t(error.key,{reason:t(error.reason)})):(showTip?description:'')
+ const announcement=live?(mode?t('a11y.mode',{mode:stage}):t('a11y.live')):
+  ending?t(canKeep?'a11y.original':'a11y.ending',{stage}):stage||(restore?t('action.restore'):result?t(result):'')
+ return h('div',{className:'ds-voice','aria-busy':preparing||live||ending,'data-small':small?'':undefined,'data-narrow':width<355?'':undefined},
+  stage&&h('span',{className:'ds-stage','aria-hidden':true},stage),
   live&&h(Meter,{meter}),
-  canKeep&&h('button',{className:'ds-original',type:'button',onMouseDown:e=>e.preventDefault(),onClick:original},'使用原文'),
+  idle&&restore&&h('button',{className:'ds-original ds-restore',type:'button',onMouseDown:e=>e.preventDefault(),onClick:restore,'aria-keyshortcuts':'Control+z'},t('action.restore')),
+  canKeep&&h('button',{className:'ds-original',type:'button',onMouseDown:e=>e.preventDefault(),onClick:original},t('action.original')),
   h('button',{type:'button',id:'dictation',className:'ds-mic',ref:anchor,'data-state':status,
    'aria-label':label,'aria-description':description,disabled:locked||ending,
    onPointerEnter:()=>tip(true),onPointerLeave:()=>tip(false),onFocus:()=>tip(true),onBlur:()=>tip(false),
    onMouseDown:e=>e.preventDefault(),onClick:setup?dismiss:toggle},
    h('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round','aria-hidden':true,className:!idle&&!live?'ds-spin':undefined},
     idle?h('path',{d:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3 M9 22h6'}):live?h('rect',{x:5.5,y:5.5,width:13,height:13,rx:2.8,fill:'currentColor',stroke:'none'}):h('path',{d:'M21 12a9 9 0 1 1-9-9'}))),
-  h('span',{className:'ds-sr',role:'status'},live?'正在听写 '+mode:ending?'麦克风已关闭，'+stage+(canKeep?'，可使用原文':''):stage||result),
-  setup?h(Panel,{anchor,setup,dismiss,confirm}):message?h(Popup,{anchor},message):null)
+  h('span',{className:'ds-sr',role:'status'},announcement),
+  setup?h(Panel,{t,anchor,setup,dismiss,confirm}):message?h(Popup,{anchor},message):null)
 }

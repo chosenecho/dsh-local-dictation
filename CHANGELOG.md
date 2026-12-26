@@ -1,5 +1,13 @@
 # 更新记录
 
+## [0.3.0](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.3.0) · 2026-12-26
+
+- 本地听写更名为一起听写（Dictate Together），源码包改为 `dsh-voice-input-together`。旧版本继续使用 `dsh-local-dictation`。请勿并装，见[迁移与回退](README.md#安装)。
+- 主动停止后才整理一次。沿用同一接收方的授权、模型缓存配置和快捷键。无法保存授权时提示仅本次运行有效。
+- 整理改写后，点「恢复原文」或在输入框按一次 Ctrl+Z 可还原完整转写。手改、澄清改稿、发送或新一轮听写会使旧恢复失效。听写未定稿时通过通用忙碌状态告知其他输入命令。
+- 一起听写跟随 DSH 的八种界面语言，覆盖插件介绍、首次下载、整理确认、快捷键、听写状态、异常提示和读屏播报。语音识别仍支持普通话、英语和中英混合。
+- 切换界面语言时保留当前听写和草稿。错误处理按错误类型决定是否保留文字，长按钮在下载面板中可折行。
+
 ## [0.2.3](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.2.3) · 2026-12-26
 
 支持 DeepSeek Harness Desktop `0.3.0-rc.1` 至 `0.3.0-rc.5`。
