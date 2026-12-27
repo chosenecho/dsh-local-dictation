@@ -38,8 +38,20 @@
       "repository": {
         "url": "https://github.com/ChosenEcho/dsh-local-dictation"
       },
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2IiBmaWxsPSJub25lIj4KICA8dGl0bGU+5LiA6LW35ZCs5YaZIMK3IERpY3RhdGUgVG9nZXRoZXI8L3RpdGxlPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJ2b2ljZSIgeDE9IjI2IiB5MT0iMjIiIHgyPSI2NiIgeTI9IjgwIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiM1MDUzRkYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNDY1Q0ZGIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJsZXZlbCIgeDE9IjQ2IiB5MT0iMjIiIHgyPSI0NiIgeTI9IjUwIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiMwMEUzQTkiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDBDQUJFIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8ZyBzdHJva2U9InVybCgjdm9pY2UpIiBzdHJva2Utd2lkdGg9IjQuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICAgIDxwYXRoIGQ9Ik0xNiA0NGEzMCAzMCAwIDAgMCA2MCAwTTQ2IDc0djEzTTMyIDg3aDI4Ii8+CiAgICA8cmVjdCB4PSIyNyIgeT0iOSIgd2lkdGg9IjM4IiBoZWlnaHQ9IjU0IiByeD0iMTkiLz4KICAgIDxwYXRoIHN0cm9rZT0idXJsKCNsZXZlbCkiIGQ9Ik0zNyAzM3Y4bTktMTd2MjRtOS0xOXYxNCIvPgogICAgPHBhdGggc3Ryb2tlPSIjRkY3ODYzIiBkPSJtNzIgMTYgNC04bTMgMTYgOS00Ii8+CiAgPC9nPgo8L3N2Zz4K",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGZpbGw9IiM5OENERUUiIGQ9Ik0xMiAxNGExMiAxMiAwIDAgMSAyNCAwdjZhMTIgMTIgMCAwIDEtMjQgMFoiLz48cGF0aCBmaWxsPSIjQzJFOUZEIiBkPSJNMTIgMTRhMTIgMTIgMCAwIDEgMjEuNi03LjJMMTIgMjFaIi8+PHBhdGggZmlsbD0iIzU5QTZEOSIgZD0iTTE2LjggMjkuNiAzNiAxM3Y3YTEyIDEyIDAgMCAxLTE5LjIgOS42WiIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzBFNDg3QiIgc3Ryb2tlLXdpZHRoPSIzIiBkPSJNMTggMTR2Nm02LTExdjE2bTYtMTJ2OCIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzMxODZFRSIgc3Ryb2tlLXdpZHRoPSI0IiBkPSJNNSAyMGExOSAxOSAwIDAgMCAzOCAwTTI0IDM5djVNMTYgNDRoMTYiLz48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiMzOUFFRjMiIHN0cm9rZS13aWR0aD0iNCIgZD0iTTUgMjBxMCA2LjUgNC41IDEyIi8+PC9zdmc+",
       "versions": [
+        {
+          "version": "0.3.1",
+          "publishTimestamp": 1798336717,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChosenEcho/dsh-local-dictation",
+            "commit": "f596f40f71cbc5f817fd9728afe3ce6caec9f3cb"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <=0.3.0-rc.5"
+          }
+        },
         {
           "version": "0.3.0",
           "publishTimestamp": 1798286489,
