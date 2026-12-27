@@ -1,6 +1,6 @@
 # 一起听写文档
 
-**DSH 0.4 草案**　听写状态、停止与资源释放 · [需求与待办](PRD.md#dsh-04-需求草案) · [架构评估](ARCHITECTURE.md#dsh-04-架构草案)。不计入一期验收。
+**DSH 0.4.0-alpha.2**　听写阶段、原文恢复与设备释放 · [需求与待办](PRD.md#dsh-04-适配与待办) · [适配设计](ARCHITECTURE.md#dsh-04-适配设计) · [专项验收](testing.md#dsh-04-专项验收)
 
 一起听写（Dictate Together）属于「一起试试」的输入与表达类。源码包 `dsh-voice-input-together` 自 0.3.0 起使用。已发布的「本地听写」仍使用 `dsh-local-dictation`，两者不可并装。见[迁移与回退](../README.md#安装)。
 
