@@ -30,10 +30,10 @@ Supports DeepSeek Harness Desktop `0.3.0-rc.1` through `0.3.0-rc.5` on **Windows
 - **Same package name** — [Back up the model](#back-up-the-model), update the existing package from the same source, then fully quit and restart DSH.
 - **Moving from Local Dictation** — The package name changed in 0.3.0. The old package `dsh-local-dictation` won't update automatically. Back up the model, disable and uninstall the old package, restart DSH, install the new package and restart again. **Never install both together.** Keep the same DSH profile and site storage to reuse valid approvals and your `dictation.toggle` key binding.
 
-To pin version 0.3.0, use this address instead of installing from the index.
+To pin version 0.3.1, use this address instead of installing from the index.
 
 ```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.3.0
+git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.3.1
 ```
 
 <a id="usage"></a>

@@ -28,10 +28,10 @@
 - **同名升级**　先按下文[备份模型](#备份模型)，再从原安装源更新同名包，完全退出并重新启动 DSH。
 - **从「本地听写」迁移**　从 0.3.0 起包名已变，旧包 `dsh-local-dictation` 不会自动升级。先备份模型，停用并卸载旧包，重启 DSH，再安装新包并重启。**不要并装。** 保留同一 DSH 配置和站点存储，可沿用有效的整理授权和 `dictation.toggle` 改键。
 
-如需固定安装 0.3.0，可单独使用以下地址，与索引安装二选一。
+如需固定安装 0.3.1，可单独使用以下地址，与索引安装二选一。
 
 ```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.3.0
+git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.3.1
 ```
 
 <a id="使用"></a>
