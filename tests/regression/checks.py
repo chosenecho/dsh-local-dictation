@@ -31,7 +31,7 @@ def verify_package(source, installed):
                for entry in group.get("insert", [])]
     if [(entry["id"], entry["name"]) for entry in entries] != [(identity, identity)]:
         raise ValueError("Invalid Cordis registration")
-    if pkg["engines"]["dsh"] != ">=0.3.0-rc.1 <=0.3.0-rc.5":
+    if pkg["engines"]["dsh"] != "0.4.0-rc.1":
         raise ValueError("Review host compatibility")
     client = pkg["dsh"]["client"]
     if client["platform"] != "web" or not client["immediately"] or (
