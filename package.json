@@ -1,6 +1,6 @@
 {
   "name": "dsh-voice-input-together",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Dictate in Chinese or English. Your chat model cleans up the text when you stop.",
   "author": "ChosenEcho",
   "license": "MIT",
