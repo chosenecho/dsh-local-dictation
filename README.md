@@ -22,16 +22,16 @@
 
 [复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-支持 **Windows x64** 上的 DeepSeek Harness Desktop `0.3.0-rc.1` 至 `0.3.0-rc.5`，曾在 `0.3.0-rc.4` 上试用。安装依赖和首次下载语音模型需要联网。
+本版仅支持 **Windows x64** 上的 DeepSeek Harness Desktop `0.4.0-rc.1`。安装依赖和首次下载语音模型需要联网。
 
 - **首次安装**　先在「插件 → 实验性插件」开启「自定义插件索引」，再在「发现 → 添加索引源」中添加系列索引 [https://chosenecho.github.io/try-together-index/index.json](https://chosenecho.github.io/try-together-index/index.json)，搜索「一起听写」，核对包名 `dsh-voice-input-together` 和仓库 `ChosenEcho/dsh-local-dictation`。安装后重启 DSH。
 - **同名升级**　先按下文[备份模型](#备份模型)，再从原安装源更新同名包，完全退出并重新启动 DSH。
 - **从「本地听写」迁移**　从 0.3.0 起包名已变，旧包 `dsh-local-dictation` 不会自动升级。先备份模型，停用并卸载旧包，重启 DSH，再安装新包并重启。**不要并装。** 保留同一 DSH 配置和站点存储，可沿用有效的整理授权和 `dictation.toggle` 改键。
 
-如需固定安装 0.3.1，可单独使用以下地址，与索引安装二选一。
+如需固定安装 0.4.0，可单独使用以下地址，与索引安装二选一。
 
 ```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.3.1
+git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.4.0
 ```
 
 <a id="使用"></a>

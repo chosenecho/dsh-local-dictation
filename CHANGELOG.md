@@ -1,5 +1,9 @@
 # 更新记录
 
+## [0.4.0](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.4.0) · 2026-12-27
+
+- 仅支持 Windows x64 上的 DSH Desktop `0.4.0-rc.1`，不再支持 DSH 0.3 系列。
+
 ## [0.3.1](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.3.1) · 2026-12-27
 
 - 新图标采用冰蓝色麦克风和三条声波。录音状态仍由输入框里的计时和停止按钮显示。 深浅主题共用同一枚图标。

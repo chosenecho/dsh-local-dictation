@@ -34,7 +34,7 @@ export async function apply(ctx){
  const label=ctx.locale.bind(id)
  const dispose=await ctx.remote.$mount(remote)
  ctx.on('dispose',dispose)
- await ctx.inject(['remote.dictation','slots','shortcuts','modelDirectories'],ctx=>{
+ await ctx.inject(['remote:dictation','slots','shortcuts','modelDirectories'],ctx=>{
   const name='conversation.input.activity'
   const buttons=new Set()
   let active=null,held=false
