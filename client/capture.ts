@@ -25,7 +25,7 @@ function install(){
  registerProcessor('dsh-pcm',Frames)
 }
 
-export async function capture(signal,send,fail,meter){
+export async function capture(signal,send,fail,meter,waiting=()=>{}){
  const audio=new AudioContext({sampleRate:16000})
  let input,node,timer,closed=false,stopping=false
  const release=()=>{
@@ -42,6 +42,7 @@ export async function capture(signal,send,fail,meter){
   const url=URL.createObjectURL(new Blob(['('+install.toString()+')()'],{type:'text/javascript'}))
   try{await audio.audioWorklet.addModule(url)}finally{URL.revokeObjectURL(url)}
   signal.throwIfAborted()
+  waiting()
   input=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
   if(closed){input.getTracks().forEach(t=>t.stop());signal.throwIfAborted()}
   input.getAudioTracks()[0].onended=()=>{if(!closed&&!stopping)fail('error.micDisconnected')}

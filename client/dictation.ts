@@ -277,7 +277,7 @@ export async function apply(ctx){
        const audio={send:frame=>stream.send(frame),end:()=>stream.send({audioEnd:true})}
        sender=audioSender(audio,e.window,signal,()=>r.interrupt('error.lag'))
        issue='error.micUnavailable'
-       r.listening(await capture(signal,sender.push,msg=>r.interrupt(msg),r.meter))
+       r.listening(await capture(signal,sender.push,msg=>r.interrupt(msg),r.meter,()=>set('waiting')))
        issue='error.interrupted'
       }else if(e.type==='ack')sender.acknowledge(e.seq)
       else if(e.type==='error')throw new DictationError(r.stop?'error.interrupted':'error.load')

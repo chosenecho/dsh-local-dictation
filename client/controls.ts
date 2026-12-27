@@ -19,14 +19,16 @@ const css=`
 .ds-voice .ds-original{color:var(--dsw-alias-button-info-fill,#4176e6);padding:3px 5px;border-radius:7px}
 .ds-original:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
 .ds-voice[data-small]{gap:6px}
+.ds-voice[data-narrow]{gap:4px}
+.ds-voice[data-narrow] .ds-original{padding-inline:2px}
 .ds-voice[data-small] .ds-wave{gap:2px}
 .ds-voice[data-small] .ds-meter{gap:5px}
 .ds-voice[data-narrow] .ds-wave{gap:1px}
 .ds-voice[data-narrow] .ds-wave i{width:2px}
 .ds-voice[data-small] .ds-original,.ds-voice[data-small] .ds-stage{white-space:normal;line-height:15px;overflow-wrap:anywhere;text-align:center}
-.ds-voice[data-small] .ds-stage{max-width:26vw}
-.ds-voice[data-small] .ds-original{max-width:38vw}
-.ds-voice[data-small] .ds-restore{max-width:min(30vw,110px)}
+.ds-voice[data-small] .ds-stage{max-width:calc(var(--voice-width) * .26)}
+.ds-voice[data-small] .ds-original{box-sizing:border-box;max-width:calc(var(--voice-width) * .34)}
+.ds-voice[data-small] .ds-restore{max-width:min(calc(var(--voice-width) * .25),110px)}
 .ds-popup{position:fixed;z-index:10000;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(330px,calc(100vw - 24px));padding:8px 13px;border-radius:12px;background:var(--dsw-specific-input-major,Canvas);color:var(--dsw-alias-label-primary,CanvasText);box-shadow:var(--dsw-elevation-soft,0 0 0 1px #8883,0 4px 16px #0002);font:13px/1.6 var(--dsw-font-family,system-ui);overflow-wrap:anywhere}
 .ds-popup[data-panel]{pointer-events:auto;padding:18px;width:322px;border-radius:18px;max-height:65vh;overflow:auto}
 .ds-popup strong{font-size:15px}
@@ -79,6 +81,11 @@ function Popup({anchor,panel,children,dismiss,title}){
  return createPortal(h('div',{ref,className:'ds-popup','data-panel':panel?'':undefined,role:panel?'dialog':'status','aria-label':title},children),document.body)
 }
 
+// Keep phase announcements outside the busy activity slot.
+function PhaseStatus({children}){
+ return createPortal(h('span',{className:'ds-sr',role:'status'},children),document.body)
+}
+
 function Meter({meter}){
  const bars=useRef(null),clock=useRef(null)
  useLayoutEffect(()=>{
@@ -128,7 +135,7 @@ export function Controls({t,anchor,status,error,toggle,dismiss,locked,shortcut,s
  const [width,resize]=useState(800),[slow,delay]=useState(false),[showTip,tip]=useState(false)
  const [result,announce]=useState('')
  const idle=status==='idle',live=status==='listening',busy=status==='download'
- const preparing=status==='starting',polish=status==='polishing',ending=polish||status==='draining'
+ const waiting=status==='waiting',preparing=status==='starting'||waiting,polish=status==='polishing',ending=polish||status==='draining'
  const small=width<630,expanded=width<565&&(live||ending||preparing||busy)
  useLayoutEffect(()=>{
   const card=anchor.current.closest('[data-composer-card]')
@@ -147,31 +154,32 @@ export function Controls({t,anchor,status,error,toggle,dismiss,locked,shortcut,s
  },[status,error])
  useLayoutEffect(()=>{
   delay(false);tip(false)
-  if(!preparing&&!polish)return
+  if(status!=='starting'&&!polish)return
   const t=setTimeout(()=>delay(true),polish?2000:220)
   return ()=>clearTimeout(t)
  },[status])
  const canKeep=polish&&slow
  const stageKey=live?mode:polish?(small?'status.editingShort':'status.editing'):
-  ending?(small?'status.finishingShort':'status.finishing'):busy?'status.downloading':preparing&&slow?'status.loading':''
+  ending?(small?'status.finishingShort':'status.finishing'):busy?'status.downloading':waiting?'status.waiting':preparing&&slow?'status.loading':''
  const stage=stageKey?t(stageKey):''
- const label=ending?stage:t(idle?'action.start':live?'action.stop':busy?'action.cancelDownload':'action.cancelSetup')
+ const fullStage=ending?t(polish?'status.editing':'status.finishing'):stage
+ const label=ending?fullStage:t(idle?'action.start':live?'action.stop':busy?'action.cancelDownload':'action.cancelSetup')
  const hint=key=>key?t('hint.shortcut',{action:label,key}):label
  const description=idle?hint(shortcut):live?hint('Enter'):t(ending?'hint.closed':'hint.cancel')
  const message=error?(typeof error==='string'?t(error):t(error.key,{reason:t(error.reason)})):(showTip?description:'')
  const announcement=live?(mode?t('a11y.mode',{mode:stage}):t('a11y.live')):
-  ending?t(canKeep?'a11y.original':'a11y.ending',{stage}):stage||(restore?t('action.restore'):result?t(result):'')
- return h('div',{className:'ds-voice','aria-busy':preparing||live||ending,'data-small':small?'':undefined,'data-narrow':width<355?'':undefined},
+  ending?t(canKeep?'a11y.original':'a11y.ending',{stage:fullStage}):stage||(restore?t('action.restore'):result?t(result):'')
+ return h('div',{className:'ds-voice',style:{'--voice-width':width+'px'},'aria-busy':preparing||live||ending,'data-small':small?'':undefined,'data-narrow':width<355?'':undefined},
   stage&&h('span',{className:'ds-stage','aria-hidden':true},stage),
   live&&h(Meter,{meter}),
   idle&&restore&&h('button',{className:'ds-original ds-restore',type:'button',onMouseDown:e=>e.preventDefault(),onClick:restore,'aria-keyshortcuts':'Control+z'},t('action.restore')),
   canKeep&&h('button',{className:'ds-original',type:'button',onMouseDown:e=>e.preventDefault(),onClick:original},t('action.original')),
   h('button',{type:'button',id:'dictation',className:'ds-mic',ref:anchor,'data-state':status,
-   'aria-label':label,'aria-description':description,disabled:locked||ending,
+   'aria-label':label,'aria-description':waiting?stage+' · '+description:description,disabled:locked||ending,
    onPointerEnter:()=>tip(true),onPointerLeave:()=>tip(false),onFocus:()=>tip(true),onBlur:()=>tip(false),
    onMouseDown:e=>e.preventDefault(),onClick:setup?dismiss:toggle},
    h('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round','aria-hidden':true,className:!idle&&!live?'ds-spin':undefined},
     idle?h('path',{d:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3 M9 22h6'}):live?h('rect',{x:5.5,y:5.5,width:13,height:13,rx:2.8,fill:'currentColor',stroke:'none'}):h('path',{d:'M21 12a9 9 0 1 1-9-9'}))),
-  h('span',{className:'ds-sr',role:'status'},announcement),
+  h(PhaseStatus,null,announcement),
   setup?h(Panel,{t,anchor,setup,dismiss,confirm}):message?h(Popup,{anchor},message):null)
 }

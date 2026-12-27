@@ -126,8 +126,11 @@ test('取消麦克风权限等待后，迟到的音轨立即停止',async t=>{
  stub(t,'AudioContext',class{audioWorklet={addModule:async()=>{}};async close(){closed++}})
  stub(t,'navigator',{mediaDevices:{getUserMedia(){asked.resolve();return wait.promise}}})
  const ctrl=new AbortController()
- const pending=capture(ctrl.signal,assert.fail,assert.fail,{})
+ let waiting=false
+ const pending=capture(ctrl.signal,assert.fail,assert.fail,{},()=>{waiting=true})
+ assert.equal(waiting,false)
  await asked.promise
+ assert.equal(waiting,true)
  ctrl.abort()
  wait.resolve({getTracks:()=>[{stop(){stopped++}}]})
  await assert.rejects(pending,{name:'AbortError'})
@@ -166,21 +169,46 @@ test('活动区统一报告忙碌状态，窄窗恢复释放普通命令，使�
  })
  const anchor={current:{closest(){return {}}}}
  const onActiveChange=v=>expanded=v
+ let stage,mic,meter,announcement
  function render(status,restore=null){
   cursor=0
   if(timeout&&now>=timeout.at){timeout.fn();timeout=null}
   const view=module.exports.Controls({status,t:k=>k,anchor,restore,onActiveChange})
-  assert.equal(view.props['aria-busy'],['starting','listening','draining','polishing'].includes(status))
+  assert.equal(view.props['aria-busy'],['starting','waiting','listening','draining','polishing'].includes(status))
+  stage=view.children.find(c=>c?.props?.className==='ds-stage')?.children[0]
+  mic=view.children.find(c=>c?.props?.id==='dictation').props
+  meter=view.children.some(c=>c?.type?.name==='Meter')
+  announcement=view.children.find(c=>c?.type?.name==='PhaseStatus').children[0]
   return view.children.filter(c=>c?.type==='button').map(c=>c.children[0])
  }
  render('idle')
  render('starting')
  assert.ok(expanded)
+ now=220
+ render('starting')
+ assert.equal(stage,'status.loading')
+ render('waiting')
+ assert.equal(stage,'status.waiting')
+ assert.equal(announcement,'status.waiting')
+ assert.equal(meter,false)
+ assert.equal(mic['aria-label'],'action.cancelSetup')
+ assert.match(mic['aria-description'],/status\.waiting/)
+ assert.equal(mic.disabled,false)
+ assert.ok(expanded)
  render('listening')
+ assert.equal(meter,true)
+ assert.equal(announcement,'a11y.live')
+ assert.equal(mic['aria-label'],'action.stop')
  render('draining')
+ assert.equal(meter,false)
+ assert.equal(stage,'status.finishingShort')
+ assert.equal(mic['aria-label'],'status.finishing')
+ assert.equal(mic.disabled,true)
  now=3100
  assert.ok(!render('draining').includes('action.original'))
  render('polishing')
+ assert.equal(stage,'status.editingShort')
+ assert.equal(mic['aria-label'],'status.editing')
  now+=1999
  assert.ok(!render('polishing').includes('action.original'))
  now++
@@ -209,4 +237,25 @@ test('收尾超时保留可见文字，整理超时保留完整原文，旧流�
   assert.equal(f.node.data,polishing?'左'+raw+'右':'左前半右')
   assert.deepEqual(release,polishing?'notice.original':{key:'notice.kept',reason:'error.finishTimeout'})
  }
+})
+
+test('整理失败后完整原文可手改，过期结果不再写入或恢复',t=>{
+ const f=fixture(t)
+ let message,recovery
+ const r=new Session(()=>{},(msg,_,entry)=>{message=msg;recovery=entry})
+ r.draft=f.open()
+ r.stream={send(){},dispose(){}}
+ r.listening(()=>{})
+ r.accept({type:'partial',segment:0,text:'改口',rev:1})
+ r.stopRecording(15000)
+ r.accept({type:'polishing',raw})
+ r.accept({type:'commit',rev:2,text:raw,reason:'fallback'})
+ assert.equal(message,'notice.original')
+ assert.equal(f.node.data,'左'+raw+'右')
+ assert.equal(CSS.highlights.size,0)
+ assert.equal(recovery,undefined)
+ f.node.data='左手改右'
+ f.edit()
+ r.accept({type:'commit',rev:3,text:'迟到',reason:'polished'})
+ assert.equal(f.node.data,'左手改右')
 })

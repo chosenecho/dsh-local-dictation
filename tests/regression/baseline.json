@@ -16,6 +16,7 @@
       "取消麦克风权限等待后，迟到的音轨立即停止",
       "快速定稿后按钮与 Ctrl+Z 各自只恢复一次，保留尾字、引用和前后文字",
       "收尾超时保留可见文字，整理超时保留完整原文，旧流无法再写",
+      "整理失败后完整原文可手改，过期结果不再写入或恢复",
       "无改动和回退不提供恢复，跨引用与跨行选区开麦前拒绝",
       "沿用旧授权，区分接收方，存储不可写时仅本次运行复用",
       "活动区统一报告忙碌状态，窄窗恢复释放普通命令，使用原文从整理起算",
@@ -38,7 +39,7 @@
   "testSources": {
     "tests/audio-sender.test.mjs": "84c7e286ca80fd69fc96560027170a4ab4d46811c00ea089c701d292530e56c2",
     "tests/cleanup.test.mjs": "e04ea9e2309a89da898c1fb2c644fda19a0179f763a8fb4c9797057157c26a98",
-    "tests/dictation.test.mjs": "76e01592f9dac12cf5e025e1944e8c664dbc8838555343cdf45ed707bd59718a",
+    "tests/dictation.test.mjs": "d7a9f4fad72cd99ae0fdf42b93145d1096611d26d7d18af5239563d790df7cef",
     "tests/locales.test.mjs": "c259a9a3d81f87bdeb5289818210bc9486dac722974bf791bd0499d6b520fc06",
     "tests/regression/checks.py": "c43d9b231e596914cb08eb0f372137c1c95f748d8cc67f376d2c6ba3a453cc52",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",

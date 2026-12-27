@@ -2,6 +2,8 @@
 
 ## alpha 分支（未发布）
 
+- 区分等待麦克风、采集、补齐尾字与整理。八种语言补充设备重试和原文可编辑提示，窄分栏按输入框宽度折行。
+
 - 适配 DSH `0.4.0-alpha.2`，同步 Typert 与 LLM 依赖，使用 `remote:dictation` 注入听写服务。包名、产品版本与听写协议保持不变。
 
 ## [0.3.1](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.3.1) · 2026-12-27
