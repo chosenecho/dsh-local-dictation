@@ -6,7 +6,7 @@
 
 Dictate in DeepSeek Harness (DSH), see the transcript appear locally, and let your conversation model refine it when you stop. You decide when to send the draft.
 
-[Try Together](https://github.com/ChosenEcho/try-together) · [Installation guide (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install.md) · [Data and privacy (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [FAQ](#faq) · [Report an issue](https://github.com/ChosenEcho/try-together/issues/new/choose) · [简体中文](README.md)
+[Try Together](https://github.com/ChosenEcho/try-together) · [Data and privacy (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [FAQ](#faq) · [Report an issue](https://github.com/ChosenEcho/try-together/issues/new/choose) · [简体中文](README.md)
 
 ## Try it once
 
@@ -22,19 +22,12 @@ Dictate in DeepSeek Harness (DSH), see the transcript appear locally, and let yo
 
 ## Install and upgrade
 
-[Copy index URL](https://chosenecho.github.io/try-together-index/) · [AI installation guide (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
+[Ask AI to install this plugin (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
 This release targets only DeepSeek Harness Desktop `0.4.0-rc.1` on **Windows x64**. Installing dependencies and downloading the speech model require internet access.
 
-- **First install** — Under **Plugins → Experimental plugins**, enable **Custom plugin indexes**. Add the Try Together source [https://chosenecho.github.io/try-together-index/index.json](https://chosenecho.github.io/try-together-index/index.json) in DSH. Search for Dictate Together and check the package name `dsh-voice-input-together` and repository `ChosenEcho/dsh-local-dictation`. Install and restart DSH.
-- **Same package name** — [Back up the model](#back-up-the-model), update the existing package from the same source, then fully quit and restart DSH.
+- **Same package name** — [Back up the model](#back-up-the-model), update the existing package, then fully quit and restart DSH.
 - **Moving from Local Dictation** — The package name changed in 0.3.0. The old package `dsh-local-dictation` won't update automatically. Back up the model, disable and uninstall the old package, restart DSH, install the new package and restart again. **Never install both together.** Keep the same DSH profile and site storage to reuse valid approvals and your `dictation.toggle` key binding.
-
-To pin version 0.4.0, use this address instead of installing from the index.
-
-```text
-git+https://github.com/ChosenEcho/dsh-local-dictation.git#v0.4.0
-```
 
 <a id="usage"></a>
 
