@@ -165,7 +165,7 @@ export function Controls({t,anchor,status,error,toggle,dismiss,locked,shortcut,s
  const fullStage=ending?t(polish?'status.editing':'status.finishing'):stage
  const label=ending?fullStage:t(idle?'action.start':live?'action.stop':busy?'action.cancelDownload':'action.cancelSetup')
  const hint=key=>key?t('hint.shortcut',{action:label,key}):label
- const description=idle?hint(shortcut):live?hint('Enter'):t(ending?'hint.closed':'hint.cancel')
+ const description=idle?hint(shortcut):live?hint('Enter'):preparing?hint('Enter / Esc'):t(ending?'hint.closed':'hint.cancel')
  const message=error?(typeof error==='string'?t(error):t(error.key,{reason:t(error.reason)})):(showTip?description:'')
  const announcement=live?(mode?t('a11y.mode',{mode:stage}):t('a11y.live')):
   ending?t(canKeep?'a11y.original':'a11y.ending',{stage:fullStage}):stage||(restore?t('action.restore'):result?t(result):'')

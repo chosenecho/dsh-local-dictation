@@ -83,20 +83,22 @@ globalThis.fetch = (_, {signal}) => new Promise((_, reject) => {
   pending = signal
   signal.addEventListener('abort', () => reject(signal.reason), {once: true})
 })
-ctx.modelDirectories = {directoryFor: () => ({store: {getSnapshot: () => ({status: 'idle'})}, load: async () => {}})}
+const store = {getSnapshot: () => ({status: 'idle'}), subscribe: () => () => {}}
+ctx.modelDirectories = {directoryFor: () => ({store, load: async () => {}})}
 const editor = Object.assign(new EventTarget(), {
   contains: el => el === editor, isContentEditable: true, isConnected: true, childNodes: [], closest: () => null,
 })
 document.activeElement = editor
-const modelButton = new EventTarget()
+const modelButton = Object.assign(new EventTarget(), {closest: s => s === 'button' ? modelButton : null})
 const send = Object.assign(new EventTarget(), {
-  contains: el => el === send,
+  closest: s => s === 'button' ? send : null, contains: el => el === send,
   setAttribute(key) { this.blocked = key },
   removeAttribute(key) { assert.equal(key, this.blocked); this.blocked = null },
 })
 const action = {closest: () => null, contains: () => false,
   compareDocumentPosition: el => el === send ? 4 : 2}
-const card = {contains: el => el === editor, querySelector: () => editor,
+const search = {type: 'search', closest: () => null}
+const card = {contains: el => [editor, search, modelButton, send].includes(el), querySelector: () => editor,
   querySelectorAll: selector => selector === 'button[aria-busy]' ? [modelButton, send] : []}
 const control = renderActivity({sessionId: 'session', locked: false,
   useInput: select => select({phase: 'plain', draftRev: 0, attachmentIds: []}),
@@ -104,15 +106,14 @@ const control = renderActivity({sessionId: 'session', locked: false,
 control.anchor.current = {closest: selector => selector === '.ds-voice' ? action : card}
 const starting = control.toggle()
 assert.equal(send.blocked, 'data-dictation-blocked')
-function allowed(type, target, key, repeat = false) {
-  const event = Object.assign(new Event(type, {cancelable: true}), {key, repeat})
+function allowed(type, target, key, repeat = false, extra = {}) {
+  const event = Object.assign(new Event(type, {cancelable: true}), {key, repeat, ...extra})
   Object.defineProperty(event, 'target', {value: target})
   return window.dispatchEvent(event)
 }
 assert.equal(allowed('click', send), false)
 assert.equal(allowed('click', modelButton), true)
-assert.equal(allowed('keydown', editor, 'Enter'), false)
-const search = document.activeElement = {type: 'search', closest: () => null}
+document.activeElement = search
 assert.equal(allowed('keydown', search, 'Escape'), true)
 assert.equal(pending.aborted, false)
 assert.equal(send.blocked, 'data-dictation-blocked')
@@ -122,6 +123,55 @@ await starting
 assert.ok(pending.aborted)
 assert.equal(send.blocked, null)
 assert.equal(allowed('click', send), true)
+
+const preparing = control.toggle()
+assert.equal(allowed('keydown', modelButton, 'Enter'), true)
+assert.equal(allowed('keydown', send, 'Enter'), false)
+allowed('keyup', send, 'Enter')
+assert.equal(pending.aborted, false)
+assert.equal(allowed('keydown', editor, 'Enter'), false)
+assert.ok(pending.aborted, 'Enter must cancel preflight')
+await preparing
+allowed('keyup', editor, 'Shift')
+assert.equal(allowed('keydown', search, 'Enter', true), true)
+assert.equal(allowed('keydown', modelButton, 'Enter', true), true)
+assert.equal(allowed('keydown', send, 'Enter', true), false)
+assert.equal(allowed('keydown', editor, 'Enter', true), false)
+allowed('keyup', editor, 'Enter')
+assert.equal(allowed('keydown', editor, 'Enter'), true)
+
+// Defer only permission. Drive the installed key listeners and the real capture cleanup.
+const asked = Promise.withResolvers(), permission = Promise.withResolvers()
+let stopped = 0, closed = 0
+globalThis.AudioContext = class {
+  audioWorklet = {addModule: async () => {}}
+  async close() { closed++ }
+}
+Object.defineProperty(globalThis, 'navigator', {value: {mediaDevices: {
+  getUserMedia() { asked.resolve(); return permission.promise },
+}}})
+globalThis.fetch = async (_, {signal}) => {
+  pending = signal
+  return new Response(ticket)
+}
+store.getSnapshot = () => ({status: 'ready'})
+ctx.remote.dictation = {listen: () => ({
+  async *[Symbol.asyncIterator]() { yield {type: 'ready', protocol: 5, window: 5} },
+  send() {}, dispose() {},
+})}
+const waiting = control.toggle()
+await Promise.race([asked.promise, waiting.then(() => assert.fail('permission not requested'))])
+for (const extra of [{isComposing: true}, {keyCode: 229}])
+  assert.equal(allowed('keydown', editor, 'Enter', false, extra), true)
+assert.equal(allowed('keydown', search, 'Enter'), true)
+assert.equal(pending.aborted, false)
+assert.equal(allowed('keydown', editor, 'Enter'), false)
+assert.ok(pending.aborted, 'Enter must cancel pending permission')
+assert.equal(send.blocked, null)
+assert.equal(allowed('keydown', editor, 'Enter', true), false)
+permission.resolve({getTracks: () => [{stop() { stopped++ }}]})
+await waiting
+assert.deepEqual([stopped, closed], [1, 1])
 assert.equal(allowed('keydown', editor, 'Enter', true), false)
 allowed('keyup', editor, 'Enter')
 assert.equal(allowed('keydown', editor, 'Enter'), true)

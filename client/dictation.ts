@@ -37,11 +37,13 @@ export async function apply(ctx){
  await ctx.inject(['remote:dictation','slots','shortcuts','modelDirectories'],ctx=>{
   const name='conversation.input.activity'
   const buttons=new Set()
-  let active=null,held=false
+  let active=null,held=null
   const key=e=>{
-   if(e.key==='Enter'&&held&&e.repeat){e.preventDefault();e.stopImmediatePropagation()}
+   if(e.key!=='Enter'||!held)return
+   if(!e.repeat){held=null;return}
+   if(!e.isComposing&&e.keyCode!==229&&held(e.target)){e.preventDefault();e.stopImmediatePropagation()}
   }
-  const release=e=>{if(e.type==='blur'||e.key==='Enter')held=false}
+  const release=e=>{if(e.type==='blur'||e.key==='Enter')held=null}
   window.addEventListener('keydown',key,true)
   window.addEventListener('keyup',release,true)
   window.addEventListener('blur',release)
@@ -207,16 +209,25 @@ export async function apply(ctx){
       observer.disconnect()
       primary?.removeAttribute('data-dictation-blocked')
      },{once:true})
+     const inEditor=target=>{
+      if(!editor.contains(target))return false
+      const control=target.closest('button,input,textarea,select,[role=dialog],[role=menu],[role=listbox],[role=button],[contenteditable=false]')
+      return !control||!editor.contains(control)
+     }
+     // The session listener disappears on cancellation, before Enter is released.
+     const guardRepeat=target=>inEditor(target)||action.contains(target)||sendButton()?.contains(target)
      listen(window,'keydown',e=>{
       if(e.key==='Escape')return cancelDictation(e,editor,action,r)
-      if(e.isComposing||e.keyCode===229)return
-      if(e.key!=='Enter'||!card.contains(e.target))return
-      if(e.target.closest('button')&&e.target.closest('button')!==sendButton()){
-       if(action.contains(e.target))held=true
+      if(e.key!=='Enter'||e.defaultPrevented||e.isComposing||e.keyCode===229||!card.contains(e.target))return
+      const typing=inEditor(e.target)
+      if(!typing&&!sendButton()?.contains(e.target)){
+       if(action.contains(e.target)&&e.target.closest('button'))held=guardRepeat
        return
       }
-      e.preventDefault();e.stopImmediatePropagation();held=true
-      if(r.stop&&!e.repeat)r.stopRecording(stopBudget)
+      e.preventDefault();e.stopImmediatePropagation();held=guardRepeat
+      if(e.repeat)return
+      if(r.stop)r.stopRecording(stopBudget)
+      else if(typing)r.finish(true)
      })
      listen(window,'click',e=>{
       if(sendButton()?.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}

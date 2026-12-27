@@ -210,7 +210,7 @@ test('活动区统一报告忙碌状态，窄窗恢复释放普通命令，使�
  function render(status,restore=null){
   cursor=0
   if(timeout&&now>=timeout.at){timeout.fn();timeout=null}
-  const view=module.exports.Controls({status,t:k=>k,anchor,restore,onActiveChange})
+  const view=module.exports.Controls({status,t:(k,args)=>k==='hint.shortcut'?args.action+' '+args.key:k,anchor,restore,onActiveChange})
   assert.equal(view.props['aria-busy'],['starting','waiting','listening','draining','polishing'].includes(status))
   stage=view.children.find(c=>c?.props?.className==='ds-stage')?.children[0]
   mic=view.children.find(c=>c?.props?.id==='dictation').props
@@ -224,12 +224,13 @@ test('活动区统一报告忙碌状态，窄窗恢复释放普通命令，使�
  now=220
  render('starting')
  assert.equal(stage,'status.loading')
+ assert.match(mic['aria-description'],/action\.cancelSetup.*Enter.*Esc/)
  render('waiting')
  assert.equal(stage,'status.waiting')
  assert.equal(announcement,'status.waiting')
  assert.equal(meter,false)
  assert.equal(mic['aria-label'],'action.cancelSetup')
- assert.match(mic['aria-description'],/status\.waiting/)
+ assert.match(mic['aria-description'],/status\.waiting.*action\.cancelSetup.*Enter.*Esc/)
  assert.equal(mic.disabled,false)
  assert.ok(expanded)
  render('listening')
