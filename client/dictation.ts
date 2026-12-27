@@ -185,14 +185,20 @@ export async function apply(ctx){
      if(!editor)throw new DictationError('error.editor')
      const insertion=span??inputActions.captureInsertion()
      const draft=r.draft=makeDraft(editor,inputActions,insertion,owns)
+     // Starting the activity can unmount a focused popover in this frame.
+     const previous=document.activeElement
+     if(previous&&previous!==editor&&previous!==document.body)requestAnimationFrame(()=>{
+      if(!signal.aborted&&owns()&&!previous.isConnected&&document.activeElement===document.body&&document.hasFocus())
+       editor.focus({preventScroll:true})
+     })
      const listen=(target,event,fn)=>target.addEventListener(event,fn,{capture:true,signal})
      listen(window,'pagehide',()=>r.finish())
      listen(document,'visibilitychange',()=>{if(document.hidden)r.finish()})
      const action=ref.current.closest('.ds-voice')
-     // DSH puts the primary send button after the activity slot. Model controls
-     // can also carry aria-busy, so only guard the adjacent primary action.
-     const sendButton=()=>Array.from(card.querySelectorAll('button[aria-busy]')).find(
-       button=>action.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING)
+     // Both hosts render the primary action outside contributed slots.
+     // Model and attachment controls can also carry aria-busy.
+     const sendButton=()=>Array.from(card.querySelectorAll('button[type=button][aria-label][aria-busy]')).find(
+       button=>!card.contains(button.closest('[data-slot],[hidden],[data-composer-overlay]')))
      let primary
      function protect(){
       const next=sendButton()
@@ -202,8 +208,7 @@ export async function apply(ctx){
       primary?.setAttribute('data-dictation-blocked','')
      }
      const observer=new MutationObserver(protect)
-     const toolbar=action.closest('[data-slot]')?.parentElement?.parentElement??card
-     observer.observe(toolbar,{childList:true,subtree:true})
+     observer.observe(card,{childList:true,subtree:true})
      protect()
      signal.addEventListener('abort',()=>{
       observer.disconnect()

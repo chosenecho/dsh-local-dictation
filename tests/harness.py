@@ -178,7 +178,19 @@ try:
   assert page.locator('[data-dictation-blocked]').count()==1
   if '--local' in sys.argv:assert ui['mode.unavailable'] in page.locator('.ds-voice').inner_text()
   assert ed.evaluate("""el=>el.innerText=='前文｜'+[...CSS.highlights.values()].flatMap(v=>[...v].map(r=>r.toString())).join('')+'后文'""")
-  page.locator('[data-dictation-blocked]').evaluate('b=>b.click()')
+  # A contributed button between dictation and send must not steal the guard.
+  assert page.locator('[data-dictation-blocked]').evaluate("""async send=>{
+   const slot=document.createElement('div')
+   slot.dataset.slot='test'
+   slot.innerHTML='<button type="button" aria-label="test" aria-busy="false"></button>'
+   send.before(slot)
+   try{
+    await Promise.resolve()
+    if(!send.hasAttribute('data-dictation-blocked')||slot.querySelector('[data-dictation-blocked]'))return false
+    send.click()
+    return true
+   }finally{slot.remove()}
+  }""")
   state('listening')
   assert not requests
   ed.focus()

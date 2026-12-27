@@ -24,7 +24,7 @@ Dictate in DeepSeek Harness (DSH), see the transcript appear locally, and let yo
 
 Stable releases · [Copy index URL](https://chosenecho.github.io/try-together-index/) · [AI installation guide (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-This branch requires DeepSeek Harness Desktop `0.4.0-alpha.2` on **Windows x64**. Installing dependencies and downloading the speech model require internet access.
+This branch requires DeepSeek Harness Desktop `0.4.0-rc.1` or `0.4.0-alpha.2` on **Windows x64**. Installing dependencies and downloading the speech model require internet access.
 
 - **Install or update** — [Back up the model](#back-up-the-model) before updating. Build `dsh-voice-input-together` from the `alpha` branch, load it in an isolated DSH test profile and restart DSH. The product version is 0.3.1. The public index and `v0.3.1` tag target older hosts.
 - **Moving from Local Dictation** — The package name changed in 0.3.0. The old package `dsh-local-dictation` won't update automatically. Back up the model, disable and uninstall the old package, restart DSH, install the new package and restart again. **Never install both together.** Keep the same DSH profile and site storage to reuse valid approvals and your `dictation.toggle` key binding.

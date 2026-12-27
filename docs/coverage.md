@@ -1,6 +1,6 @@
 # 一起听写回归覆盖
 
-对照[产品需求](PRD.md)和[界面交互](UI.md)。运行方式和可选专项见[测试与验收](testing.md)。用例名称以[本仓基线](../tests/regression/baseline.json)为准。
+对照[产品需求](PRD.md)和[界面交互](UI.md)。运行方式和可选专项见[测试与验收](testing.md)。安装包检查要求 DSH 引擎与两个宿主 peer 同时声明 `0.4.0-alpha.2 || 0.4.0-rc.1`，开发依赖与锁文件固定在 `0.4.0-rc.1`。两个宿主的实际加载和输入保护分别验收。用例名称以[本仓基线](../tests/regression/baseline.json)为准。
 
 L0 在干净副本检查语法、重新构建并逐字节比对客户端与服务端产物。L1 检查规则和状态。L2 用模拟宿主验证交互，实际执行 npm pack、核对 SHA-512、安全解包后[检查清单与资源](../tests/regression/checks.py)，[加载包内入口](../tests/regression/entry.mjs)核对活动插槽、快捷键、`remote:dictation` 注入、双向流描述和启动阶段的发送保护。不调用线上服务。
 

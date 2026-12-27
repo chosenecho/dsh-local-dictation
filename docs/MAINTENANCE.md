@@ -21,8 +21,9 @@
 Windows 测试机准备 Python Playwright 和 Chromium，按上表备好本地权重及 `research/fixtures/dictation-zh-canonical.wav`。以下命令使用独立的 DSH 安装。已有对应版本时直接设置 `DSH_MODULES` 即可。
 
 ```powershell
-$lab = Join-Path $env:TEMP 'dictation-dsh-alpha2'
-npm.cmd install --prefix $lab '@deepseek-ai/dsh@0.4.0-alpha.2' '@deepseek-ai/dsh-tools@0.4.0-alpha.2' '@deepseek-ai/dsh-web-app@0.4.0-alpha.2'
+$version = '0.4.0-rc.1' # 复验旧宿主时改为 0.4.0-alpha.2，使用独立目录
+$lab = Join-Path $env:TEMP "dictation-dsh-$version"
+npm.cmd install --save-exact --prefix $lab "@deepseek-ai/dsh@$version" "@deepseek-ai/dsh-tools@$version" "@deepseek-ai/dsh-web-app@$version"
 $env:DSH_MODULES = Join-Path $lab 'node_modules'
 npm.cmd run test:harness
 npm.cmd run test:harness -- --en --dark --languages

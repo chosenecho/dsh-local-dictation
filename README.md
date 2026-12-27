@@ -22,7 +22,7 @@
 
 正式版参考 · [复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-本分支仅适用于 **Windows x64** 上的 DeepSeek Harness Desktop `0.4.0-alpha.2`。安装依赖和首次下载语音模型需要联网。
+本分支仅适用于 **Windows x64** 上的 DeepSeek Harness Desktop `0.4.0-rc.1` 或 `0.4.0-alpha.2`。安装依赖和首次下载语音模型需要联网。
 
 - **安装或更新**　使用 `alpha` 分支[从源码构建](#从源码构建)的 `dsh-voice-input-together` 包，在独立的 DSH 测试配置中加载并重启。更新前先[备份模型](#备份模型)。本分支沿用产品版本 0.3.1，公开索引和 `v0.3.1` 标签指向旧宿主版本。
 - **从「本地听写」迁移**　从 0.3.0 起包名已变，旧包 `dsh-local-dictation` 不会自动升级。先备份模型，停用并卸载旧包，重启 DSH，再安装新包并重启。**不要并装。** 保留同一 DSH 配置和站点存储，可沿用有效的整理授权和 `dictation.toggle` 改键。

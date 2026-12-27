@@ -89,7 +89,8 @@ const editor = Object.assign(new EventTarget(), {
   contains: el => el === editor, isContentEditable: true, isConnected: true, childNodes: [], closest: () => null,
 })
 document.activeElement = editor
-const modelButton = Object.assign(new EventTarget(), {closest: s => s === 'button' ? modelButton : null})
+const modelSlot = {}
+const modelButton = Object.assign(new EventTarget(), {closest: s => s === 'button' ? modelButton : s.includes('[data-slot]') ? modelSlot : null})
 const send = Object.assign(new EventTarget(), {
   closest: s => s === 'button' ? send : null, contains: el => el === send,
   setAttribute(key) { this.blocked = key },
@@ -98,13 +99,25 @@ const send = Object.assign(new EventTarget(), {
 const action = {closest: () => null, contains: () => false,
   compareDocumentPosition: el => el === send ? 4 : 2}
 const search = {type: 'search', closest: () => null}
-const card = {contains: el => [editor, search, modelButton, send].includes(el), querySelector: () => editor,
-  querySelectorAll: selector => selector === 'button[aria-busy]' ? [modelButton, send] : []}
+const card = {contains: el => [editor, search, modelSlot, modelButton, send].includes(el), querySelector: () => editor,
+  querySelectorAll: selector => selector === 'button[type=button][aria-label][aria-busy]' ? [modelButton, send] : []}
 const control = renderActivity({sessionId: 'session', locked: false,
   useInput: select => select({phase: 'plain', draftRev: 0, attachmentIds: []}),
   inputActions: {captureInsertion: () => ({start: 0, end: 0, draftRev: 0})}})
 control.anchor.current = {closest: selector => selector === '.ds-voice' ? action : card}
+// A focused popover can disappear when the host gives dictation the activity slot.
+document.body = {}
+document.hasFocus = () => true
+let frame
+globalThis.requestAnimationFrame = f => { frame = f }
+editor.focus = () => { document.activeElement = editor }
+const closing = {isConnected: true}
+document.activeElement = closing
 const starting = control.toggle()
+closing.isConnected = false
+document.activeElement = document.body
+frame()
+assert.equal(document.activeElement, editor, 'restore focus when the old control disappears')
 assert.equal(send.blocked, 'data-dictation-blocked')
 function allowed(type, target, key, repeat = false, extra = {}) {
   const event = Object.assign(new Event(type, {cancelable: true}), {key, repeat, ...extra})
@@ -124,7 +137,14 @@ assert.ok(pending.aborted)
 assert.equal(send.blocked, null)
 assert.equal(allowed('click', send), true)
 
+closing.isConnected = true
+document.activeElement = closing
 const preparing = control.toggle()
+closing.isConnected = false
+document.activeElement = search
+frame()
+assert.equal(document.activeElement, search, 'do not steal focus from another control')
+document.activeElement = editor
 assert.equal(allowed('keydown', modelButton, 'Enter'), true)
 assert.equal(allowed('keydown', send, 'Enter'), false)
 allowed('keyup', send, 'Enter')
