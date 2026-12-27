@@ -2,6 +2,8 @@
 
 一起听写（Dictate Together）属于「一起试试」的输入与表达类。源码包 `dsh-voice-input-together` 自 0.3.0 起使用。已发布的「本地听写」仍使用 `dsh-local-dictation`，两者不可并装。见[迁移与回退](../README.md#安装)。
 
+所有改动先改文档，经人工逐项审核同意后再实施。最新 RC 和测试版的适配要求见[开发约定](../AGENTS.md)。
+
 | 要查的问题 | 入口 |
 | --- | --- |
 | 如何安装、启动、停止和管理模型 | [使用说明](../README.md) · [English](../README.en.md) |
