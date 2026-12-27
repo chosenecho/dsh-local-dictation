@@ -10,7 +10,7 @@ function local(signal,action='check'){
 }
 import {createElement as h,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {id,remote,protocol,stopBudget} from '../contract'
-import {makeDraft,undoTranscript} from './draft'
+import {makeDraft,cancelDictation,undoTranscript} from './draft'
 import {capture} from './capture'
 
 function recent(chat){
@@ -208,8 +208,8 @@ export async function apply(ctx){
       primary?.removeAttribute('data-dictation-blocked')
      },{once:true})
      listen(window,'keydown',e=>{
+      if(e.key==='Escape')return cancelDictation(e,editor,action,r)
       if(e.isComposing||e.keyCode===229)return
-      if(e.key==='Escape'&&!e.defaultPrevented&&!e.target.closest?.('[role=dialog],[role=menu],[role=listbox]')){e.preventDefault();e.stopImmediatePropagation();r.finish(true);return}
       if(e.key!=='Enter'||!card.contains(e.target))return
       if(e.target.closest('button')&&e.target.closest('button')!==sendButton()){
        if(action.contains(e.target))held=true

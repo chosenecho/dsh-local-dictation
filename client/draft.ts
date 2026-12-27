@@ -123,6 +123,16 @@ function recovery(editor,actions,owns,draftRev,start,text,raw){
  }}
 }
 
+export function cancelDictation(event,editor,action,session){
+ if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229)return
+ const target=event.target
+ if(!editor.contains(target)&&!action.contains(target))return
+ if(target.closest('[role=dialog],[role=menu],[role=listbox]'))return
+ event.preventDefault()
+ event.stopImmediatePropagation()
+ session.finish(true)
+}
+
 export function undoTranscript(event,entry){
  if(!entry||event.defaultPrevented||event.isComposing||event.keyCode===229||!event.ctrlKey||
     event.altKey||event.shiftKey||event.metaKey||event.repeat||

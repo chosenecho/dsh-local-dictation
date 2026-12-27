@@ -13,6 +13,7 @@
     ],
     "tests/dictation.test.mjs": [
       "Esc 只撤回听写范围并恢复原选区，手改后拒绝写入",
+      "准备、录音、收尾和整理时仅本轮消息编辑器和听写控件可用 Esc 撤回",
       "取消麦克风权限等待后，迟到的音轨立即停止",
       "快速定稿后按钮与 Ctrl+Z 各自只恢复一次，保留尾字、引用和前后文字",
       "收尾超时保留可见文字，整理超时保留完整原文，旧流无法再写",
@@ -39,11 +40,11 @@
   "testSources": {
     "tests/audio-sender.test.mjs": "84c7e286ca80fd69fc96560027170a4ab4d46811c00ea089c701d292530e56c2",
     "tests/cleanup.test.mjs": "e04ea9e2309a89da898c1fb2c644fda19a0179f763a8fb4c9797057157c26a98",
-    "tests/dictation.test.mjs": "d7a9f4fad72cd99ae0fdf42b93145d1096611d26d7d18af5239563d790df7cef",
+    "tests/dictation.test.mjs": "7a4fd6a9cbc56405cd711a855a917b680cd93547ee095b870795a7dc4bf6bad0",
     "tests/locales.test.mjs": "c259a9a3d81f87bdeb5289818210bc9486dac722974bf791bd0499d6b520fc06",
     "tests/regression/checks.py": "c43d9b231e596914cb08eb0f372137c1c95f748d8cc67f376d2c6ba3a453cc52",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
-    "tests/regression/entry.mjs": "21d689d142b80dbb673c9796d8498d314a6e01d6bebea54fce85994a5774fc4d",
+    "tests/regression/entry.mjs": "63993e371011595dc8f8e96c07e5179890e17e26062a4ecf99d1d02f4ccf710e",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
     "tests/regression/run.py": "83bdd6dd115e8bcae2e46dd5e0ef6c6c3e0da4be7c23740f9eac43598d7649d8",
     "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f",

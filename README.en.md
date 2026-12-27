@@ -38,7 +38,7 @@ This branch requires DeepSeek Harness Desktop `0.4.0-alpha.2` on **Windows x64**
 | Click the microphone or press `Ctrl+M` (or your DSH shortcut) | Start at the cursor. The first words replace selected single-line plain text |
 | Pause, correct yourself, and keep speaking | Local transcription continues. Pauses never trigger refinement |
 | Click again, press `Ctrl+M`, or press `Enter` in the input box | The microphone closes. X-ASR finishes the last words, then the model refines the text at most once. After two seconds of refinement, choose **Use transcript** to ignore any later result |
-| Press `Esc` before the draft is final | Remove only text the plugin can safely identify from this round and restore the original selection where possible. Manual edits stop automatic updates |
+| Press `Esc` in the message editor or on a dictation control before the draft is final | Remove only text the plugin can safely identify from this round and restore the original selection where possible. Manual edits stop automatic updates |
 
 If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` once in the draft to restore this round's full transcript. Recovery ends when you edit, send, change conversations, start another round, or revise with the separately installed Clarify Together plugin. Switching conversations during dictation ends the round and leaves visible text in the original conversation.
 

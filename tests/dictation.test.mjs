@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {makeDraft,undoTranscript} from '../client/draft.ts'
+import {makeDraft,cancelDictation,undoTranscript} from '../client/draft.ts'
 import {Session} from '../client/session.mjs'
 import {approvalKey,approved,remember} from '../client/approval.mjs'
 import {capture} from '../client/capture.ts'
@@ -105,6 +105,43 @@ test('无改动和回退不提供恢复，跨引用与跨行选区开麦前拒�
  f.node.data='左\n右'
  assert.throws(()=>f.open(),/selection/)
  assert.equal(f.writes.length,0)
+})
+test('准备、录音、收尾和整理时仅本轮消息编辑器和听写控件可用 Esc 撤回',t=>{
+ for(const phase of ['starting','listening','draining','polishing']){
+  const f=fixture(t),r=new Session(()=>{},()=>{})
+  t.after(()=>r.finish())
+  r.draft=f.open()
+  r.stream={send(){},dispose(){}}
+  if(phase!=='starting'){
+   r.listening(()=>{})
+   r.accept({type:'partial',rev:1,segment:0,text:raw})
+  }
+  if(phase==='draining'||phase==='polishing')r.stopRecording(15000)
+  if(phase==='polishing')r.accept({type:'polishing',raw})
+  const mic={closest:()=>null},action={contains:el=>el===mic}
+  const editor=f.editor
+  editor.closest=()=>null
+  let handled=0
+  function esc(target,extra={}){
+   document.activeElement=target
+   cancelDictation({key:'Escape',target,preventDefault(){handled++},stopImmediatePropagation(){handled++},...extra},editor,action,r)
+  }
+  esc({type:'search',closest:()=>null})
+  esc({isContentEditable:true,closest:()=>null})
+  for(const role of ['dialog','menu','listbox']){
+   editor.closest=selector=>selector.includes('[role='+role+']')?{}:null
+   esc(editor)
+  }
+  editor.closest=()=>null
+  for(const extra of [{isComposing:true},{keyCode:229},{defaultPrevented:true}])esc(editor,extra)
+  assert.equal(handled,0,phase)
+  assert.equal(r.signal.aborted,false,phase)
+  assert.equal(f.node.data,phase==='starting'?'左旧右':'左'+raw+'右',phase)
+  esc(phase==='starting'?mic:editor)
+  assert.equal(handled,2,phase)
+  assert.ok(r.signal.aborted,phase)
+  assert.equal(f.node.data,'左旧右',phase)
+ }
 })
 test('Esc 只撤回听写范围并恢复原选区，手改后拒绝写入',async t=>{
  const f=fixture(t),draft=f.open()

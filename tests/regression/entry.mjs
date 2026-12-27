@@ -85,7 +85,7 @@ globalThis.fetch = (_, {signal}) => new Promise((_, reject) => {
 })
 ctx.modelDirectories = {directoryFor: () => ({store: {getSnapshot: () => ({status: 'idle'})}, load: async () => {}})}
 const editor = Object.assign(new EventTarget(), {
-  isContentEditable: true, isConnected: true, childNodes: [], closest: () => null,
+  contains: el => el === editor, isContentEditable: true, isConnected: true, childNodes: [], closest: () => null,
 })
 document.activeElement = editor
 const modelButton = new EventTarget()
@@ -112,6 +112,11 @@ function allowed(type, target, key, repeat = false) {
 assert.equal(allowed('click', send), false)
 assert.equal(allowed('click', modelButton), true)
 assert.equal(allowed('keydown', editor, 'Enter'), false)
+const search = document.activeElement = {type: 'search', closest: () => null}
+assert.equal(allowed('keydown', search, 'Escape'), true)
+assert.equal(pending.aborted, false)
+assert.equal(send.blocked, 'data-dictation-blocked')
+document.activeElement = editor
 assert.equal(allowed('keydown', editor, 'Escape'), false)
 await starting
 assert.ok(pending.aborted)
