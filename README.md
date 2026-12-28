@@ -98,4 +98,4 @@ npm.cmd test
 
 完整回归在 Git 工作树根目录运行 `npm.cmd run regression`，需要 Python 3.12 和 PyYAML，见[测试说明](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/testing.md)。本地识别测试 `npm.cmd run test:asr` 另需自行准备模型和测试录音，仓库不分发这两项。
 
-由 ChosenEcho 维护的第三方插件 · [MIT 许可证](LICENSE) · [模型与依赖的第三方许可](THIRD-PARTY-NOTICES.md)
+由 ChosenEcho 维护的第三方插件 · [MITNC-1.1（No Capture）](LICENSE) · [模型与依赖的第三方许可](THIRD-PARTY-NOTICES.md)

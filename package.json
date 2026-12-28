@@ -3,7 +3,7 @@
   "version": "0.4.2",
   "description": "Dictate in Chinese or English. Your chat model cleans up the text when you stop.",
   "author": "ChosenEcho",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://github.com/ChosenEcho/dsh-local-dictation#readme",
   "repository": {
     "type": "git",

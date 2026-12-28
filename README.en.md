@@ -100,4 +100,4 @@ npm.cmd test
 
 Run `npm.cmd run regression` from the Git worktree root with Python 3.12 and PyYAML. See the [testing guide](https://github.com/ChosenEcho/dsh-local-dictation/blob/main/docs/testing.md). Local recognition tests (`npm.cmd run test:asr`) also require a downloaded model and a test recording. Neither is distributed in the repository.
 
-A third-party plugin maintained by ChosenEcho · [MIT license](LICENSE) · [Model and dependency notices](THIRD-PARTY-NOTICES.md)
+A third-party plugin maintained by ChosenEcho · [MITNC-1.1 (No Capture)](LICENSE) · [Model and dependency notices](THIRD-PARTY-NOTICES.md)
