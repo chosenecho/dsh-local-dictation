@@ -9,6 +9,8 @@
     ],
     "tests/dictation.test.mjs": [
       "Esc 只撤回听写范围并恢复原选区，手改后拒绝写入",
+      "V3 按钮上撤回不抢焦点，键盘回到同一草稿只恢复一次原选区",
+      "V3 点击、新选区、移动光标、版本或范围变化、切会话均放弃旧选区",
       "取消麦克风权限等待后，迟到的音轨立即停止",
       "快速定稿后按钮与 Ctrl+Z 各自只恢复一次，保留尾字、引用和前后文字",
       "收尾超时保留可见文字，整理超时保留完整原文，旧流无法再写",
@@ -33,11 +35,11 @@
   },
   "testSources": {
     "tests/audio-sender.test.mjs": "84c7e286ca80fd69fc96560027170a4ab4d46811c00ea089c701d292530e56c2",
-    "tests/dictation.test.mjs": "76e01592f9dac12cf5e025e1944e8c664dbc8838555343cdf45ed707bd59718a",
+    "tests/dictation.test.mjs": "83f0f520e19ce04b3ba82341622c029bc5ce8def9e65ca38d7c4a140a0495ab0",
     "tests/locales.test.mjs": "c259a9a3d81f87bdeb5289818210bc9486dac722974bf791bd0499d6b520fc06",
     "tests/regression/checks.py": "bb259881850f85c39fd8afa4d68449d0447fe2d2643502c3dc4f0ce3424c1347",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
-    "tests/regression/entry.mjs": "91cb90e3eaed822fe98f247a1054d17a7371c5c42953c92f7c5da3d347bc0dac",
+    "tests/regression/entry.mjs": "8c4157e8c3c469d7cb1a3636d1a60351bca1d84b0a8336bc0483aacb42d6204d",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
     "tests/regression/run.py": "83bdd6dd115e8bcae2e46dd5e0ef6c6c3e0da4be7c23740f9eac43598d7649d8",
     "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f",

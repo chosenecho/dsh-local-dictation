@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {getEventListeners} from 'node:events'
 import {makeDraft,undoTranscript} from '../client/draft.ts'
 import {Session} from '../client/session.mjs'
 import {approvalKey,approved,remember} from '../client/approval.mjs'
@@ -30,12 +31,13 @@ test('沿用旧授权，区分接收方，存储不可写时仅本次运行复�
 function fixture(t){
  const chip={nodeType:1,hasAttribute:()=>true,source:{id:'pdf'}}
  const node={nodeType:3,data:'左旧右',get length(){return this.data.length}}
- const editor={isConnected:true,isContentEditable:true,childNodes:[{hasAttribute:()=>false,childNodes:[chip,node]}],contains:el=>el===editor}
+ const editor=Object.assign(new EventTarget(),{isConnected:true,isContentEditable:true,childNodes:[{hasAttribute:()=>false,childNodes:[chip,node]}],contains:el=>el===editor||el===node})
  const selection=[]
- stub(t,'document',{activeElement:editor,head:{append(){}},createElement:()=>({remove(){}})})
+ stub(t,'document',Object.assign(new EventTarget(),{activeElement:editor,head:{append(){}},createElement:()=>({remove(){}})}))
  stub(t,'CSS',{highlights:new Map()})
  stub(t,'Highlight',class extends Array{})
- stub(t,'window',{Highlight,getSelection:()=>({setBaseAndExtent:(...args)=>selection.push(args)})})
+ const cursor={anchorNode:node,anchorOffset:0,isCollapsed:true,setBaseAndExtent:(...args)=>selection.push(args)}
+ stub(t,'window',Object.assign(new EventTarget(),{Highlight,getSelection:()=>cursor}))
  stub(t,'Range',class{setStart(n,i){this.a=i} setEnd(n,i){this.b=i}})
  stub(t,'MutationObserver',class{observe(){} takeRecords(){} disconnect(){}})
  let rev=0,owner=true
@@ -51,7 +53,7 @@ function fixture(t){
   }
  }
  const open=span=>makeDraft(editor,actions,span,()=>owner)
- return {editor,node,open,chip,selection,writes,edit(){rev++},switch(){owner=false}}
+ return {editor,node,open,chip,selection,cursor,writes,edit(){rev++},switch(){owner=false}}
 }
 const raw='改口😀含尾字'
 function finalize(f,text='定稿',reason='polished'){
@@ -119,6 +121,56 @@ test('Esc 只撤回听写范围并恢复原选区，手改后拒绝写入',async
  assert.throws(()=>next.close(true),/draftChanged/)
  assert.equal(f.node.data,'左'+raw+'右')
  assert.equal(CSS.highlights.size,0)
+})
+async function cancelFromButton(t){
+ const f=fixture(t),draft=f.open(),button={}
+ draft.updatePartial({segment:0,text:raw})
+ document.activeElement=button
+ draft.close(true)
+ await Promise.resolve()
+ assert.equal(document.activeElement,button)
+ assert.equal(f.node.data,'左旧右')
+ assert.equal(f.selection.length,0)
+ return f
+}
+async function returnByTab(f){
+ window.dispatchEvent(Object.assign(new Event('keydown'),{key:'Tab',shiftKey:true}))
+ document.activeElement=f.editor
+ f.editor.dispatchEvent(new Event('focus'))
+ f.editor.dispatchEvent(new Event('focusin'))
+ await Promise.resolve()
+}
+test('V3 按钮上撤回不抢焦点，键盘回到同一草稿只恢复一次原选区',async t=>{
+ const f=await cancelFromButton(t)
+ // Shift+Tab visits the quote's remove button before the editor itself.
+ document.activeElement=f.chip
+ f.editor.dispatchEvent(new Event('focusin'))
+ assert.equal(f.selection.length,0)
+ await returnByTab(f)
+ assert.deepEqual(f.selection,[[f.node,1,f.node,2]])
+ assert.equal(f.editor.childNodes[0].childNodes[0],f.chip)
+ document.activeElement={}
+ await returnByTab(f)
+ assert.equal(f.selection.length,1)
+ assert.equal(f.writes.length,2)
+})
+test('V3 点击、新选区、移动光标、版本或范围变化、切会话均放弃旧选区',async t=>{
+ for(const change of [
+  f=>f.editor.dispatchEvent(new Event('pointerdown')),
+  f=>{f.cursor.isCollapsed=false},
+  f=>{f.cursor.anchorOffset=2},
+  f=>f.edit(),
+  f=>{f.node.data='左新右'},
+  f=>f.switch(),
+  f=>{f.editor.isConnected=false},
+ ]){
+  const f=await cancelFromButton(t)
+  change(f)
+  await returnByTab(f)
+  assert.equal(f.selection.length,0)
+  assert.equal(f.writes.length,2)
+  for(const type of ['focus','focusin','pointerdown'])assert.equal(getEventListeners(f.editor,type).length,0)
+ }
 })
 test('取消麦克风权限等待后，迟到的音轨立即停止',async t=>{
  const wait=Promise.withResolvers(),asked=Promise.withResolvers()

@@ -17,7 +17,7 @@ function projection(editor){
  return {text,leaves}
 }
 
-export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()=>true){
+export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()=>true,onPending?:(value:{revision:number,controller:AbortController})=>void){
  if(span.draftRev!==actions.captureInsertion().draftRev)throw new DictationError('error.draftRestart')
  const {start,end}=span
  const initial=projection(editor).text
@@ -93,14 +93,31 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
     if(undo&&original){
      checkRange()
      const restore=()=>{
-      if(!owns()||document.activeElement!==editor||!editor.isConnected||actions.captureInsertion().draftRev!==revision)return
+      if(!owns()||document.activeElement!==editor||!editor.isConnected||!editor.isContentEditable||actions.captureInsertion().draftRev!==revision)return
       const {text,leaves}=projection(editor)
       if(text!==initial)return
       const first=leaves.find(({node,at})=>at<=start&&start<at+node.length)
       const last=leaves.find(({node,at})=>at<end&&end<=at+node.length)
       if(first&&last)window.getSelection()?.setBaseAndExtent(first.node,start-first.at,last.node,end-last.at)
      }
-     queueMicrotask(restore)
+     queueMicrotask(()=>{
+      if(document.activeElement===editor)return restore()
+      // An unfocused replacement can collapse the DOM selection. Setting it now
+      // would move focus off the menu button. Only repair that unchanged caret.
+      if(!dirty||!owns()||!editor.isConnected||actions.captureInsertion().draftRev!==revision)return
+      const selection=window.getSelection()
+      if(!selection?.isCollapsed||!editor.contains(selection.anchorNode))return
+      const {anchorNode,anchorOffset}=selection
+      const controller=new AbortController(),options={signal:controller.signal,capture:true}
+      onPending?.({revision,controller})
+      editor.addEventListener('pointerdown',()=>controller.abort(),options)
+      editor.addEventListener('focusin',()=>{
+       if(document.activeElement!==editor)return // Tab may first reach a quote's remove button.
+       controller.abort()
+       const current=window.getSelection()
+       if(current?.isCollapsed&&current.anchorNode===anchorNode&&current.anchorOffset===anchorOffset)restore()
+      },options)
+     })
     }
    }
    finally{closed=true;observer.disconnect();CSS.highlights.delete(key);style.remove()}

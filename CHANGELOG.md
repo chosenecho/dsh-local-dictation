@@ -1,5 +1,10 @@
 # 更新记录
 
+## [0.4.1](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.4.1) · 2026-12-28
+
+- 按 Esc 清空搜索词、退出行内编辑或关闭菜单、候选列表、对话框时，不会再误撤回听写、关闭准备或授权面板，或暂停下载。
+- 在菜单按钮上按 Esc 撤回听写后，焦点留在原处。用键盘返回草稿时，能安全定位就恢复原选区，优先保留手改、新光标位置和新选区。
+
 ## [0.4.0](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.4.0) · 2026-12-27
 
 - 仅支持 Windows x64 上的 DSH Desktop `0.4.0-rc.1`，不再支持 DSH 0.3 系列。

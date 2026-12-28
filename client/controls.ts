@@ -52,6 +52,45 @@ export function installStyle(ctx){
  ctx.on('dispose',()=>style.remove())
 }
 
+// RC.1 menus can keep focus on an unmarked trigger. Editors can consume Escape
+// at the target, and session search clears its text without preventDefault().
+export function listenEscape(signal,card,dismiss,panel=null){
+ const deferred=new WeakMap<KeyboardEvent,{editor:HTMLElement|null,field:HTMLInputElement|HTMLTextAreaElement|null}>()
+ const visible=el=>!el.closest('[hidden],[aria-hidden=true],[inert]')&&
+   el.checkVisibility({visibilityProperty:true,opacityProperty:true})
+ function take(e){
+  e.preventDefault();e.stopImmediatePropagation();dismiss()
+ }
+ window.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||e.isComposing||e.keyCode===229||e.defaultPrevented)return
+  const target=e.target as HTMLElement
+  if(!target.closest)return take(e)
+  if(panel?.contains(target))return take(e)
+  if(target.closest('[role=dialog],[role=menu],[role=listbox]'))return
+  if(card.querySelector('[contenteditable=true]')?.contains(target)){
+   if([...card.querySelectorAll('[data-composer-overlay] [role=listbox]')].some(visible))return
+  }else{
+   const field=target.closest<HTMLInputElement|HTMLTextAreaElement>('input,textarea')
+   // Native search clears after bubbling, but only if the field is editable.
+   if(field?.type==='search'&&field.value&&!field.readOnly)return
+   const editor=field??(target.isContentEditable?target:null)
+   if(editor||
+      (target.closest('button')&&[...document.querySelectorAll('[role=menu]')].some(visible))){
+    deferred.set(e,{editor:editor?.isConnected?editor:null,field:field?.value?field:null})
+    return
+   }
+  }
+  take(e)
+ },{capture:true,signal})
+ window.addEventListener('keydown',e=>{
+  const pending=deferred.get(e)
+  if(!pending||e.defaultPrevented)return
+  // GoalBar's onCancel unmounts InlineEditor during this key without preventDefault().
+  if(pending.editor?.isConnected===false||pending.field?.value==='')return
+  take(e)
+ },{signal})
+}
+
 // Outside the editor's clipping and layout contexts. Only first-time setup accepts input.
 function Popup({anchor,panel,children,dismiss,title}){
  const ref=useRef(null),close=useRef(dismiss)
@@ -71,7 +110,7 @@ function Popup({anchor,panel,children,dismiss,title}){
   window.addEventListener('scroll',place,options)
   if(panel){
    window.addEventListener('pointerdown',e=>{if(panel!=='download'&&!el.contains(e.target)&&!button.contains(e.target))close.current()},options)
-   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing&&e.keyCode!==229&&!e.defaultPrevented){e.preventDefault();e.stopImmediatePropagation();close.current()}},options)
+   listenEscape(ctrl.signal,card,()=>close.current(),el)
    el.querySelector('.ds-confirm,button:last-child')?.focus({preventScroll:true})
   }
   return ()=>{observer.disconnect();ctrl.abort()}

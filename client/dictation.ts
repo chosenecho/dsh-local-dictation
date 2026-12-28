@@ -2,7 +2,7 @@ import {dictionaries,aliases} from './locales'
 import {DictationError,handleFailure} from './errors.mjs'
 import {Session} from './session.mjs'
 import {audioSender} from './audio-sender.mjs'
-import {Controls,installStyle} from './controls'
+import {Controls,installStyle,listenEscape} from './controls'
 const desktop=location.protocol==='dsh-app:' && location.host==='app'
 import {approvalKey,approved,remember} from './approval.mjs'
 function local(signal,action='check'){
@@ -67,18 +67,23 @@ export async function apply(ctx){
    const phase=useInput(s=>s.phase)
    const revision=useInput(s=>s.draftRev)
    const attachments=useInput(s=>s.attachmentIds)
+   function releaseOwner(){
+    owner.current?.pending?.controller.abort()
+    owner.current=null
+   }
    useLayoutEffect(()=>{
     const button=ref.current
     buttons.add(button);recover(null)
     set('idle');notice('');setMode('');prepare(null)
-    return ()=>{owner.current=null;buttons.delete(button);current.current?.finish(false,'',true)}
+    return ()=>{releaseOwner();buttons.delete(button);current.current?.finish(false,'',true)}
    },[sessionId])
    useLayoutEffect(()=>{
     if(locked||phase!=='plain'||(owner.current&&owner.current.attachments!==attachments)){
-     owner.current=null
+     releaseOwner()
      current.current?.finish(false)
      recover(null);prepare(null)
     }else{
+     if(owner.current?.pending&&owner.current.pending.revision!==revision)releaseOwner()
      const r=current.current
      if(r?.draft&&!r.draft.valid())r.finish(false,'notice.manual')
      if(entry&&!entry.valid())recover(null)
@@ -158,6 +163,7 @@ export async function apply(ctx){
     if(current.current)return current.current.stopRecording?.(stopBudget)
     if(locked||phase!=='plain')return
     if(active)return notice('error.otherWindow')
+    releaseOwner()
     const card=ref.current.closest('[data-composer-card]')
     const editor=card?.querySelector('[contenteditable=true]')
     if(editor&&document.activeElement===document.body)editor.focus({preventScroll:true})
@@ -182,7 +188,7 @@ export async function apply(ctx){
      if(!desktop&&location.hostname!=='127.0.0.1')throw new DictationError('error.localOnly')
      if(!editor)throw new DictationError('error.editor')
      const insertion=span??inputActions.captureInsertion()
-     const draft=r.draft=makeDraft(editor,inputActions,insertion,owns)
+     const draft=r.draft=makeDraft(editor,inputActions,insertion,owns,pending=>{token.pending=pending})
      const listen=(target,event,fn)=>target.addEventListener(event,fn,{capture:true,signal})
      listen(window,'pagehide',()=>r.finish())
      listen(document,'visibilitychange',()=>{if(document.hidden)r.finish()})
@@ -207,9 +213,9 @@ export async function apply(ctx){
       observer.disconnect()
       primary?.removeAttribute('data-dictation-blocked')
      },{once:true})
+     listenEscape(signal,card,()=>r.finish(true))
      listen(window,'keydown',e=>{
       if(e.isComposing||e.keyCode===229)return
-      if(e.key==='Escape'&&!e.defaultPrevented&&!e.target.closest?.('[role=dialog],[role=menu],[role=listbox]')){e.preventDefault();e.stopImmediatePropagation();r.finish(true);return}
       if(e.key!=='Enter'||!card.contains(e.target))return
       if(e.target.closest('button')&&e.target.closest('button')!==sendButton()){
        if(action.contains(e.target))held=true

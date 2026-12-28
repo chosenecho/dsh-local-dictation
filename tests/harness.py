@@ -56,7 +56,7 @@ class Handler(BaseHTTPRequestHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 route=dict(displayName='Lab',apiKeyEnv='TEST_KEY',api='openai-completions',baseURL=f'http://127.0.0.1:{server.server_port}/v1',
-           models=[dict(id='lab-only',name='Lab',contextWindow=65536,maxTokens=4096)])
+           models=[dict(id='lab-only',name='Lab',contextWindow=65536+131072,maxTokens=131072)])
 patch=[dict(id='ui-settings-general',config=dict(welcomeNoticeVersion='2026-09-28.1')),dict(id='working-directory',config=dict(defaultDirectory=str(work)))]
 if '--local' not in sys.argv:
  patch.extend([dict(id='llm-pi-ai',config=dict(providers={'lab':route})),dict(id='agent-default-model',config=dict(provider='lab',model='lab-only'))])
