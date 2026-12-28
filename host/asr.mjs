@@ -1,17 +1,12 @@
-import {createHash} from 'node:crypto'
-import {createReadStream} from 'node:fs'
 import {join,basename} from 'node:path'
-import {fileURLToPath} from 'node:url'
+import {modelDir,valid} from './model-store.mjs'
 import manifest from './model.json' with {type:'json'}
 import sherpa from 'sherpa-onnx-node'
 import createVAD,{VADMode,VADEvent} from '@ozymandiasthegreat/vad'
 
-export async function loadModel(dir=process.env.DSH_DICTATION_MODELS || fileURLToPath(new URL('../models/X-ASR-zh-en/160ms/',import.meta.url))){
+export async function loadModel(dir=modelDir){
   for(const f of manifest.files){
-    const hash=createHash(f.lfs?'sha256':'sha1')
-    if(!f.lfs) hash.update('blob '+f.size+'\0')
-    for await(const chunk of createReadStream(join(dir,basename(f.rfilename))))hash.update(chunk)
-    if(hash.digest('hex')!==(f.lfs?.sha256??f.blobId))throw Error('模型文件校验失败')
+    if(!await valid(join(dir,basename(f.rfilename)),f))throw Error('模型文件校验失败')
   }
   const transducer=Object.fromEntries(['encoder','decoder','joiner'].map(k=>[k,join(dir,k+'-160ms.onnx')]))
   const recognizer=new sherpa.OnlineRecognizer({

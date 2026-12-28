@@ -25,6 +25,11 @@
       "only known errors select a specific message, independent of error text",
       "runtime message keys match the client dictionaries"
     ],
+    "tests/model-migration.test.mjs": [
+      "启动时迁移并校验旧模型，旧目录移除后仍可离线复用",
+      "启动迁移跳过有效文件，校验失败保留原件，重试仅补缺失文件",
+      "显式指定模型目录时跳过迁移"
+    ],
     "tests/session.test.mjs": [
       "an interruption keeps the original reason when visible text survives",
       "仅转写不进入整理，空录恢复选区",
@@ -37,6 +42,7 @@
     "tests/audio-sender.test.mjs": "84c7e286ca80fd69fc96560027170a4ab4d46811c00ea089c701d292530e56c2",
     "tests/dictation.test.mjs": "83f0f520e19ce04b3ba82341622c029bc5ce8def9e65ca38d7c4a140a0495ab0",
     "tests/locales.test.mjs": "c259a9a3d81f87bdeb5289818210bc9486dac722974bf791bd0499d6b520fc06",
+    "tests/model-migration.test.mjs": "47a34e525f6b53237a6b8f1fcc1fc82fc423e9c2d31b2c4e01ea2af1ad268774",
     "tests/regression/checks.py": "bb259881850f85c39fd8afa4d68449d0447fe2d2643502c3dc4f0ce3424c1347",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
     "tests/regression/entry.mjs": "8c4157e8c3c469d7cb1a3636d1a60351bca1d84b0a8336bc0483aacb42d6204d",

@@ -52,10 +52,8 @@ var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "
 var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "access private method"), method);
 
 // host/setup.ts
-import { stat, mkdir, open, rename, unlink } from "node:fs/promises";
-import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { join, basename } from "node:path";
+import { mkdir as mkdir2, open, rename as rename2, unlink } from "node:fs/promises";
+import { join as join2, basename as basename2 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // host/model.json
@@ -100,10 +98,25 @@ var model_default = {
   ]
 };
 
-// host/setup.ts
-var dir = process.env.DSH_DICTATION_MODELS || fileURLToPath(new URL("./models/X-ASR-zh-en/160ms/", import.meta.url));
-var path = (f) => join(dir, basename(f.rfilename));
-var size = async (p) => (await stat(p).catch(() => null))?.size ?? 0;
+// host/model-store.mjs
+import { createHash, randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { basename, join, resolve } from "node:path";
+var home = process.env.DSH_HOME?.trim() || join(homedir(), ".dsh");
+var dshHome = /^~([\\/]|$)/.test(home) ? join(homedir(), home.slice(1)) : resolve(home);
+var relative = "models/X-ASR-zh-en/160ms";
+var custom = process.env.DSH_DICTATION_MODELS;
+var modelDir = custom || join(dshHome, "voice-input-together", relative);
+async function size(p) {
+  try {
+    return (await stat(p)).size;
+  } catch (e) {
+    if (e.code === "ENOENT") return 0;
+    throw e;
+  }
+}
 async function valid(p, f, signal) {
   if (await size(p) !== f.size) return false;
   const hash2 = createHash(f.lfs ? "sha256" : "sha1");
@@ -111,7 +124,31 @@ async function valid(p, f, signal) {
   for await (const chunk of createReadStream(p, { signal })) hash2.update(chunk);
   return hash2.digest("hex") === (f.lfs?.sha256 ?? f.blobId);
 }
+async function migrateModels(pluginRoot) {
+  if (custom) return;
+  for (const f of model_default.files) {
+    const name = basename(f.rfilename);
+    const source = join(pluginRoot, relative, name), target = join(modelDir, name);
+    if (await size(source) !== f.size || await valid(target, f)) continue;
+    await mkdir(modelDir, { recursive: true });
+    const tmp = target + "." + randomUUID() + ".tmp";
+    try {
+      await copyFile(source, tmp);
+      if (await valid(tmp, f)) await rename(tmp, target);
+    } finally {
+      await rm(tmp, { force: true });
+    }
+  }
+}
+
+// host/setup.ts
+var path = (f) => join2(modelDir, basename2(f.rfilename));
+var migration;
 async function missing(repair = false, signal) {
+  await (migration ??= migrateModels(fileURLToPath(new URL("./", import.meta.url))).catch((error62) => {
+    migration = void 0;
+    throw error62;
+  }));
   let bytes = 0;
   for (const f of model_default.files) {
     if (repair ? await valid(path(f), f, signal) : await size(path(f)) === f.size) continue;
@@ -131,7 +168,7 @@ async function download(res, signal) {
   const send = (value) => res.write(JSON.stringify(value) + "\n");
   let total = await missing(true, signal);
   let left = total, last = 0;
-  await mkdir(dir, { recursive: true });
+  await mkdir2(modelDir, { recursive: true });
   for (const f of model_default.files) {
     const target = path(f), tmp = target + ".part";
     if (await valid(target, f, signal)) continue;
@@ -163,7 +200,7 @@ async function download(res, signal) {
       await unlink(tmp);
       throw Error("checksum");
     }
-    await rename(tmp, target);
+    await rename2(tmp, target);
   }
   send({ done: true });
 }
@@ -251,7 +288,7 @@ var Resident = class {
     return child;
   }
   wait(child, type, ms, id2) {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       const timer = setTimeout(() => {
         fail();
         child.kill();
@@ -267,7 +304,7 @@ var Resident = class {
       function receive(e) {
         if (e.type === type && e.id === id2) {
           clean();
-          resolve();
+          resolve2();
         }
       }
       child.on("message", receive).once("error", fail).once("exit", fail);
@@ -301,7 +338,7 @@ var Resident = class {
 };
 
 // host/session.ts
-import { randomUUID } from "node:crypto";
+import { randomUUID as randomUUID2 } from "node:crypto";
 import { Readable } from "node:stream";
 import { Remote, TypertRemoteService } from "@deepseek-ai/dsh-typert-protocol";
 
@@ -419,7 +456,7 @@ __export(external_exports, {
   cuid: () => cuid3,
   cuid2: () => cuid22,
   currencyCode: () => currencyCode2,
-  custom: () => custom,
+  custom: () => custom2,
   date: () => date2,
   decode: () => decode2,
   decodeAsync: () => decodeAsync2,
@@ -5372,7 +5409,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve) {
+function isRecursive(inst, stack, resolve2) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -5382,7 +5419,7 @@ function isRecursive(inst, stack, resolve) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve);
+      const answer = isRecursive(child, stack, resolve2);
       if (answer > result)
         result = answer;
     }
@@ -5393,7 +5430,7 @@ function isRecursive(inst, stack, resolve) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve2) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -5457,7 +5494,7 @@ function isRecursive(inst, stack, resolve) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve2 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -17372,7 +17409,7 @@ __export(schemas_exports2, {
   cuid: () => cuid3,
   cuid2: () => cuid22,
   currencyCode: () => currencyCode2,
-  custom: () => custom,
+  custom: () => custom2,
   date: () => date2,
   describe: () => describe2,
   discriminatedUnion: () => discriminatedUnion,
@@ -18957,7 +18994,7 @@ function check(fn) {
   ch._zod.check = fn;
   return ch;
 }
-function custom(fn, _params) {
+function custom2(fn, _params) {
   return _custom(ZodCustom, fn ?? (() => true), _params);
 }
 function refine(fn, _params = {}) {
@@ -20105,7 +20142,7 @@ var Dictation = class extends (_a3 = TypertRemoteService, _listen_dec = [Remote(
       state.repair = false;
       for (const [key, until] of state.tickets) if (until < Date.now()) state.tickets.delete(key);
       if (state.tickets.size >= 16) return res.writeHead(429).end();
-      const ticket = randomUUID();
+      const ticket = randomUUID2();
       state.tickets.set(ticket, Date.now() + 1e4);
       res.writeHead(200, { "Cache-Control": "no-store" }).end(ticket);
     } }));
@@ -20130,7 +20167,7 @@ __publicField(Dictation, "inject", ["typert", "webServer", "sessionQuery", "agen
 async function* listen(ctx, state, inv, sid, signal) {
   if (state.busy) throw Error("\u6B63\u5728\u542C\u5199");
   state.busy = true;
-  const id2 = randomUUID();
+  const id2 = randomUUID2();
   const queue = new Readable({ objectMode: true, read() {
   } });
   let worker, started = false, complete = false, ended = false, seq = 0, consumed = 0;

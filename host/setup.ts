@@ -1,21 +1,15 @@
-import {stat,mkdir,open,rename,unlink} from 'node:fs/promises'
-import {createHash} from 'node:crypto'
-import {createReadStream} from 'node:fs'
+import {mkdir,open,rename,unlink} from 'node:fs/promises'
 import {join,basename} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import manifest from './model.json' with {type:'json'}
+import {migrateModels,modelDir as dir,size,valid} from './model-store.mjs'
 
-const dir=process.env.DSH_DICTATION_MODELS || fileURLToPath(new URL('./models/X-ASR-zh-en/160ms/',import.meta.url))
 const path=f=>join(dir,basename(f.rfilename))
-const size=async p=> (await stat(p).catch(()=>null))?.size??0
-async function valid(p,f,signal){
- if(await size(p)!==f.size)return false
- const hash=createHash(f.lfs?'sha256':'sha1')
- if(!f.lfs) hash.update('blob '+f.size+'\0')
- for await(const chunk of createReadStream(p,{signal}))hash.update(chunk)
- return hash.digest('hex')===(f.lfs?.sha256??f.blobId)
-}
+// setup.ts is bundled into index.mjs in the plugin root.
+let migration
 export async function missing(repair=false,signal){
+ await (migration??=migrateModels(fileURLToPath(new URL('./',import.meta.url)))
+  .catch(error=>{migration=undefined;throw error}))
  let bytes=0
  for(const f of manifest.files){
   if(repair?await valid(path(f),f,signal):await size(path(f))===f.size)continue

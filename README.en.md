@@ -26,7 +26,7 @@ Dictate in DeepSeek Harness (DSH), see the transcript appear locally, and let yo
 
 This release targets only DeepSeek Harness Desktop `0.4.0-rc.1` on **Windows x64**. Installing dependencies and downloading the speech model require internet access.
 
-- **Same package name** — [Back up the model](#back-up-the-model), update the existing package, then fully quit and restart DSH.
+- **Same package name** — Update the plugin, fully quit DSH and restart it. When upgrading from 0.4.1 or earlier, you may need one more download if DSH removes the old package first. You can [back up the model](#back-up-the-model) beforehand.
 - **Moving from Local Dictation** — The package name changed in 0.3.0. The old package `dsh-local-dictation` won't update automatically. Back up the model, disable and uninstall the old package, restart DSH, install the new package and restart again. **Never install both together.** Keep the same DSH profile and site storage to reuse valid approvals and your `dictation.toggle` key binding.
 
 <a id="usage"></a>
@@ -54,9 +54,9 @@ If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` 
 
 ### Back up the model
 
-1. Finish dictation or cancel the download and fully quit DSH. Look in `models/X-ASR-zh-en/160ms` inside the plugin folder, or check the directory specified by `DSH_DICTATION_MODELS` if set.
+1. Finish dictation or cancel the download and fully quit DSH. From 0.4.2, the default is `$DSH_HOME/voice-input-together/models/X-ASR-zh-en/160ms/` (`DSH_HOME` defaults to `~/.dsh`). Earlier versions used `models/X-ASR-zh-en/160ms/` inside the plugin. An existing `DSH_DICTATION_MODELS` setting takes precedence.
 2. Copy existing files, including partial downloads (`.part`), to a writable directory outside the plugin folder such as `D:\DSHModels\160ms`. A complete model contains `encoder-160ms.onnx`, `decoder-160ms.onnx`, `joiner-160ms.onnx` and `tokens.txt`.
-3. To reuse the model across versions, set the Windows user environment variable `DSH_DICTATION_MODELS` to the directory directly containing those files, then start DSH. The variable only selects the location. It won't move files. Keep your existing path if you already use a separate cache.
+3. For a custom location, set the Windows user environment variable `DSH_DICTATION_MODELS` to the directory directly containing those files, then start DSH. This skips automatic migration.
 
 ## Uninstall and roll back
 
@@ -72,7 +72,7 @@ Once downloaded, the speech model works offline. If no conversation model is ava
 
 **Why am I prompted to download again after an update?**
 
-Check that DSH can read the variable at startup and that all four files sit directly in that directory. Keep `.part` files to resume when prompted. If the server doesn't support resuming, that file downloads again from the beginning.
+At startup the plugin copies any valid model files still in the old location. If DSH removed the old package first, restore your backup to the default model directory or download once more. Future updates reuse the separate copy.
 
 **Why is memory in use before I turn on the microphone?**
 

@@ -40,6 +40,8 @@
 
 [模型准备](../host/setup.ts) 按[固定清单](../host/model.json)续传到 `.part`，校验后改名。[常驻管理](../host/resident.mjs) 共享加载任务。每个 Host 同时只接纳一轮听写。取消只释放本轮状态，等重置确认再开放下一轮。已加载进程崩溃时允许有限恢复，停用插件时销毁进程。
 
+**语音模型自动迁移。** 检查、下载和识别共用 `$DSH_HOME/voice-input-together/models/X-ASR-zh-en/160ms/`。启动时从插件内的 `models/X-ASR-zh-en/160ms/` 复制仍在的模型文件，按清单校验后改名，保留原件并跳过已验证的目标文件。指定 `DSH_DICTATION_MODELS` 时沿用该目录，跳过迁移。
+
 ## 一次听写的消息顺序
 
 协议字段和时间常量以 [contract.ts](../contract.ts) 为准。下表描述 v5 的处理顺序。

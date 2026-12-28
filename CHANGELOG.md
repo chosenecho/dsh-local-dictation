@@ -1,5 +1,10 @@
 # 更新记录
 
+## [0.4.2](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.4.2) · 2026-12-28
+
+- 语音模型独立于插件保存。启动时会自动迁移旧目录中仍在的有效文件，后续升级可直接复用。已指定的模型目录保持不变。
+- 首次从 0.4.1 或更早版本升级时，若 DSH 已移除旧包中的模型，可能需要重新下载一次。
+
 ## [0.4.1](https://github.com/chosenecho/dsh-local-dictation/releases/tag/v0.4.1) · 2026-12-28
 
 - 按 Esc 清空搜索词、退出行内编辑或关闭菜单、候选列表、对话框时，不会再误撤回听写、关闭准备或授权面板，或暂停下载。

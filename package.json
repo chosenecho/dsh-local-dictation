@@ -1,6 +1,6 @@
 {
   "name": "dsh-voice-input-together",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Dictate in Chinese or English. Your chat model cleans up the text when you stop.",
   "author": "ChosenEcho",
   "license": "MIT",
@@ -61,7 +61,7 @@
     "regression": "python -B tests/regression/run.py",
     "baseline:update": "python -B tests/regression/run.py --update",
     "build": "node build.mjs",
-    "test": "node --test tests/audio-sender.test.mjs tests/session.test.mjs tests/locales.test.mjs tests/dictation.test.mjs",
+    "test": "node --test tests/audio-sender.test.mjs tests/session.test.mjs tests/locales.test.mjs tests/dictation.test.mjs tests/model-migration.test.mjs",
     "test:harness": "python tests/harness.py",
     "test:asr": "node --test tests/asr.test.mjs tests/resident.test.mjs"
   },
