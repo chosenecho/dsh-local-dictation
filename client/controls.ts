@@ -20,6 +20,7 @@ const css=`
 .ds-original:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
 .ds-voice[data-small]{gap:6px}
 .ds-voice[data-small] .ds-wave{gap:2px}
+.ds-voice[data-small][data-background] .ds-wave{display:none}
 .ds-voice[data-small] .ds-meter{gap:5px}
 .ds-voice[data-narrow] .ds-wave{gap:1px}
 .ds-voice[data-narrow] .ds-wave i{width:2px}
@@ -27,6 +28,7 @@ const css=`
 .ds-voice[data-small] .ds-stage{max-width:26vw}
 .ds-voice[data-small] .ds-original{max-width:38vw}
 .ds-voice[data-small] .ds-restore{max-width:min(30vw,110px)}
+.ds-voice[data-small][data-background] .ds-original{max-width:min(30vw,110px)}
 .ds-popup{position:fixed;z-index:10000;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(330px,calc(100vw - 24px));padding:8px 13px;border-radius:12px;background:var(--dsw-specific-input-major,Canvas);color:var(--dsw-alias-label-primary,CanvasText);box-shadow:var(--dsw-elevation-soft,0 0 0 1px #8883,0 4px 16px #0002);font:13px/1.6 var(--dsw-font-family,system-ui);overflow-wrap:anywhere}
 .ds-popup[data-panel]{pointer-events:auto;padding:18px;width:322px;border-radius:18px;max-height:65vh;overflow:auto}
 .ds-popup strong{font-size:15px}
@@ -66,6 +68,8 @@ export function listenEscape(signal,card,dismiss,panel=null){
   const target=e.target as HTMLElement
   if(!target.closest)return take(e)
   if(panel?.contains(target))return take(e)
+  const owner=target.closest('[data-composer-card]')
+  if(owner&&owner!==card)return
   if(target.closest('[role=dialog],[role=menu],[role=listbox]'))return
   if(card.querySelector('[contenteditable=true]')?.contains(target)){
    if([...card.querySelectorAll('[data-composer-overlay] [role=listbox]')].some(visible))return
@@ -123,6 +127,7 @@ function Meter({meter}){
  useLayoutEffect(()=>{
   const history=Array(9).fill(0)
   function update(){
+   if(document.hidden)return
    const now=performance.now()
    const seconds=Math.floor((now-meter.started)/1000)
    const label=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
@@ -163,12 +168,12 @@ function Panel({t,anchor,setup,dismiss,confirm}){
    !busy&&h('button',{type:'button',className:'ds-confirm',onClick:confirm},t(action))))
 }
 
-export function Controls({t,anchor,status,error,toggle,dismiss,locked,shortcut,setup,confirm,meter,mode,original,restore,onActiveChange}){
+export function Controls({t,anchor,status,error,toggle,dismiss,locked,shortcut,setup,confirm,meter,mode,original,restore,onActiveChange,background=false,copy,polishingAt}){
  const [width,resize]=useState(800),[slow,delay]=useState(false),[showTip,tip]=useState(false)
  const [result,announce]=useState('')
  const idle=status==='idle',live=status==='listening',busy=status==='download'
  const preparing=status==='starting',polish=status==='polishing',ending=polish||status==='draining'
- const small=width<630,expanded=width<565&&(live||ending||preparing||busy)
+ const small=width<630,expanded=!background&&width<565&&(live||ending||preparing||busy)
  useLayoutEffect(()=>{
   const card=anchor.current.closest('[data-composer-card]')
   const observer=new ResizeObserver(([entry])=>resize(entry.contentRect.width))
@@ -187,24 +192,27 @@ export function Controls({t,anchor,status,error,toggle,dismiss,locked,shortcut,s
  useLayoutEffect(()=>{
   delay(false);tip(false)
   if(!preparing&&!polish)return
-  const t=setTimeout(()=>delay(true),polish?2000:220)
+  const elapsed=polish&&polishingAt!=null?performance.now()-polishingAt:0
+  const t=setTimeout(()=>delay(true),polish?Math.max(0,2000-elapsed):220)
   return ()=>clearTimeout(t)
- },[status])
- const canKeep=polish&&slow
+ },[status,polishingAt])
+ const canKeep=polish&&slow&&!background
  const stageKey=live?mode:polish?(small?'status.editingShort':'status.editing'):
   ending?(small?'status.finishingShort':'status.finishing'):busy?'status.downloading':preparing&&slow?'status.loading':''
  const stage=stageKey?t(stageKey):''
- const label=ending?stage:t(idle?'action.start':live?'action.stop':busy?'action.cancelDownload':'action.cancelSetup')
+ const label=background&&live?t('action.background'):ending?stage:t(idle?'action.start':live?'action.stop':busy?'action.cancelDownload':'action.cancelSetup')
  const hint=key=>key?t('hint.shortcut',{action:label,key}):label
- const description=idle?hint(shortcut):live?hint('Enter'):t(ending?'hint.closed':'hint.cancel')
+ const description=idle?hint(shortcut):live?hint(background?shortcut:'Enter'):t(ending?'hint.closed':'hint.cancel')
  const message=error?(typeof error==='string'?t(error):t(error.key,{reason:t(error.reason)})):(showTip?description:'')
- const announcement=live?(mode?t('a11y.mode',{mode:stage}):t('a11y.live')):
+ const announcement=live&&background?label:live?(mode?t('a11y.mode',{mode:stage}):t('a11y.live')):
   ending?t(canKeep?'a11y.original':'a11y.ending',{stage}):stage||(restore?t('action.restore'):result?t(result):'')
- return h('div',{className:'ds-voice','aria-busy':preparing||live||ending,'data-small':small?'':undefined,'data-narrow':width<355?'':undefined},
-  stage&&h('span',{className:'ds-stage','aria-hidden':true},stage),
-  live&&h(Meter,{meter}),
-  idle&&restore&&h('button',{className:'ds-original ds-restore',type:'button',onMouseDown:e=>e.preventDefault(),onClick:restore,'aria-keyshortcuts':'Control+z'},t('action.restore')),
-  canKeep&&h('button',{className:'ds-original',type:'button',onMouseDown:e=>e.preventDefault(),onClick:original},t('action.original')),
+  const own=idle||background
+  return h('div',{className:'ds-voice','aria-busy':!background&&(preparing||live||ending),'data-background':background?'':undefined,'data-small':small?'':undefined,'data-narrow':width<355?'':undefined},
+   stage&&h('span',{className:'ds-stage','aria-hidden':true},stage),
+   own&&copy&&h('button',{className:'ds-original ds-copy',type:'button',onMouseDown:e=>e.preventDefault(),onClick:copy},t('action.copy')),
+   own&&restore&&h('button',{className:'ds-original ds-restore',type:'button',onMouseDown:e=>e.preventDefault(),onClick:restore,'aria-keyshortcuts':'Control+z'},t('action.restore')),
+   live&&h(Meter,{meter}),
+   canKeep&&h('button',{className:'ds-original',type:'button',onMouseDown:e=>e.preventDefault(),onClick:original},t('action.original')),
   h('button',{type:'button',id:'dictation',className:'ds-mic',ref:anchor,'data-state':status,
    'aria-label':label,'aria-description':description,disabled:locked||ending,
    onPointerEnter:()=>tip(true),onPointerLeave:()=>tip(false),onFocus:()=>tip(true),onBlur:()=>tip(false),

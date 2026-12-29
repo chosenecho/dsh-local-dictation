@@ -44,7 +44,7 @@
   "notice.noSpeech": "Aucune parole détectée",
   "notice.original": "Révision impossible. Transcription originale conservée.",
   "notice.manual": "Vos modifications ont été conservées",
-  "notice.kept": "{reason}. Le texte affiché a été conservé.",
+  "notice.kept": "{reason}. Transcription reçue conservée.",
   "error.download": "Téléchargement du modèle vocal incomplet",
   "error.otherWindow": "Dictée en cours dans une autre fenêtre",
   "error.editor": "Champ de dictée introuvable",
@@ -76,5 +76,9 @@
   "error.ack": "Accusé de réception audio non valide",
   "action.restore": "Rétablir la transcription",
   "notice.temporary": "Autorisation valable jusqu’au redémarrage.",
-  "notice.readyTemporary": "Modèle prêt Autorisation valable jusqu’au redémarrage."
+  "notice.readyTemporary": "Modèle prêt Autorisation valable jusqu’au redémarrage.",
+  "action.background": "Dictée dans une autre conversation. Cliquez pour arrêter",
+  "action.copy": "Copier la transcription",
+  "notice.copied": "Transcription copiée",
+  "error.copy": "Échec de la copie. Réessayez."
 }

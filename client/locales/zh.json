@@ -44,7 +44,7 @@
   "notice.noSpeech": "未听到语音",
   "notice.original": "未能整理，已保留原转写",
   "notice.manual": "已保留手动修改",
-  "notice.kept": "{reason}，已保留已显示的文字",
+  "notice.kept": "{reason}，已保留收到的转写",
   "error.download": "语音模型下载未完成",
   "error.otherWindow": "另一窗口正在听写",
   "error.editor": "无法定位听写输入框",
@@ -76,5 +76,9 @@
   "error.ack": "音频回执异常",
   "action.restore": "恢复原文",
   "notice.temporary": "整理授权仅在本次运行有效",
-  "notice.readyTemporary": "模型已就绪，点击麦克风开始听写。整理授权仅在本次运行有效"
+  "notice.readyTemporary": "模型已就绪，点击麦克风开始听写。整理授权仅在本次运行有效",
+  "action.background": "正在为其他会话听写，点击停止",
+  "action.copy": "复制转写",
+  "notice.copied": "已复制转写",
+  "error.copy": "复制失败，请重试"
 }

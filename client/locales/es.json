@@ -44,7 +44,7 @@
   "notice.noSpeech": "No se detectó voz",
   "notice.original": "No se pudo editar. Se conservó la transcripción original.",
   "notice.manual": "Se conservaron tus cambios",
-  "notice.kept": "{reason}. Se conservó el texto visible.",
+  "notice.kept": "{reason}. Se conservó la transcripción recibida.",
   "error.download": "Descarga del modelo de voz incompleta",
   "error.otherWindow": "Hay un dictado activo en otra ventana",
   "error.editor": "No se encuentra el campo de dictado",
@@ -76,5 +76,9 @@
   "error.ack": "Confirmación de audio no válida",
   "action.restore": "Restaurar transcripción",
   "notice.temporary": "El permiso solo dura hasta reiniciar.",
-  "notice.readyTemporary": "Modelo listo El permiso solo dura hasta reiniciar."
+  "notice.readyTemporary": "Modelo listo El permiso solo dura hasta reiniciar.",
+  "action.background": "Dictando en otra conversación. Haz clic para detener",
+  "action.copy": "Copiar transcripción",
+  "notice.copied": "Transcripción copiada",
+  "error.copy": "Error al copiar. Inténtalo de nuevo."
 }

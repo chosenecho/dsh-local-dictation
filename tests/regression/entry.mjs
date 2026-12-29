@@ -8,6 +8,7 @@ import {pathToFileURL} from 'node:url'
 const pkg = JSON.parse(readFileSync('package.json'))
 const installed = name => import(pathToFileURL(resolve(pkg.exports[name])).href)
 const slots = [], locales = [], shortcuts = [], modules = []
+const remoteEvents = new Map()
 const capture = new EventTarget(), bubble = new EventTarget()
 const phase = opts => opts === true || opts?.capture ? capture : bubble
 let Button
@@ -33,7 +34,15 @@ const ctx = {
   },
   locale: {register: (id, dict) => locales.push({id, dict}), bind: () => key => key},
   shortcuts: {register: s => shortcuts.push(s)},
-  remote: {$mount: async () => () => {}},
+  remote: {
+    $mount: async () => () => {},
+    $on(event, listener) {
+      const listeners = remoteEvents.get(event) ?? new Set()
+      listeners.add(listener)
+      remoteEvents.set(event, listeners)
+      return () => listeners.delete(listener)
+    },
+  },
 }
 await installed('./client')
 assert.deepEqual(modules.map(m => m.id), [pkg.name])
@@ -50,6 +59,7 @@ const client = modules[0].factory(name => {
 })
 await client.apply(ctx)
 assert.deepEqual(locales.map(x => x.id), [pkg.name])
+assert.equal(remoteEvents.get('api-session/removed')?.size, 1)
 assert.deepEqual(Object.keys(locales[0].dict).sort(), 'de en es fr ja pt ru zh'.split(' '))
 assert.deepEqual(slots.map(s => [s.name, s.locale]), [['conversation.input.activity', pkg.name]])
 const host = await installed('.')
@@ -67,7 +77,14 @@ globalThis.CSS = {highlights: new Map()}
 window.Highlight = class {}
 globalThis.innerWidth = 1000
 ctx.shortcuts.catalog = {getSnapshot: () => []}
-ctx.modelDirectories = {directoryFor: () => ({store: {getSnapshot: () => ({status: 'ready'})}})}
+ctx.modelDirectories = {directoryFor: () => ({store: {subscribe: () => () => {}, getSnapshot: () => ({status: 'ready'})}})}
+let readProjection = () => ({next: null})
+const fakeSession = {
+  getSnapshot: () => ({removed: false}), subscribe: () => () => {},
+  projections: {faceOf: key => key === 'modelSelection' ? {getSnapshot: () => readProjection()} : {getSnapshot: () => undefined}},
+}
+const fakeBinding = {session: fakeSession}
+ctx.sessions = {retain: () => ({binding: fakeBinding, release() {}}), binding: () => fakeBinding, subagentAddress: () => undefined}
 const editor = Object.assign(new EventTarget(), {
   isContentEditable: true, isConnected: true, childNodes: [], closest: () => null,
   contains: el => el === editor,
@@ -80,11 +97,12 @@ const action = {contains: () => false, closest: () => null}
 const search = {type: 'text', tagName: 'INPUT', closest: s => s.includes('input') ? search : null}
 function activity() {
   document.activeElement = editor
-  const view = Button({
+  let view = Button({
     t: key => key, sessionId: 'test', locked: false,
     useInput: read => read({phase: 'plain', draftRev: 0, attachmentIds: []}),
     inputActions: {captureInsertion: () => ({start: 0, end: 0, draftRev: 0})},
   })
+  while (typeof view.type === 'function' && !('anchor' in view.props)) view = view.type(view.props)
   view.props.anchor.current = {
     closest: sel => sel === '.ds-voice' ? action : card,
     getBoundingClientRect: () => ({right: 300}),
@@ -263,6 +281,7 @@ test('Changing effort or failing to switch keeps B, confirmed main change interr
   const primary = {provider: 'chat', model: 'A'}, route = {provider: 'helper', model: 'B'}
   const changed = {...primary, model: 'C'}
   let notify, view = {status: 'ready', current: primary, routable: true}
+  readProjection = () => ({next: view.current})
   globalThis.localStorage = {getItem: () => '1'}
   t.after(() => { delete globalThis.localStorage; delete ctx.remote.dictation })
   t.mock.method(globalThis, 'fetch', async () => new Response('ticket'))
