@@ -29,8 +29,13 @@ def verify_package(source, installed):
     patch = pkg["dsh"]["bundle"]["patch"]
     entries = [entry for group in yaml.safe_load((installed / patch).read_bytes())
                for entry in group.get("insert", [])]
-    if [(entry["id"], entry["name"]) for entry in entries] != [(identity, identity)]:
+    if entries[:1] != [{"id": identity, "name": identity}]:
         raise ValueError("Invalid Cordis registration")
+    slots = [entry for entry in entries[1:] if entry.get("name") == "@deepseek-ai/dsh-auxiliary-model/slot"]
+    if [entry.get("id") for entry in slots] != ["auxiliary-model-together-dictation-cleanup"]:
+        raise ValueError("Invalid auxiliary task preference row")
+    if len(entries) - 1 != len(slots):
+        raise ValueError("Unexpected Cordis registration")
     if pkg["engines"]["dsh"] != "0.4.0-rc.1":
         raise ValueError("Review host compatibility")
     client = pkg["dsh"]["client"]

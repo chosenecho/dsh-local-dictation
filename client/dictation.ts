@@ -6,8 +6,9 @@ import {audioSender} from './audio-sender.mjs'
 import {Controls,installStyle,listenEscape} from './controls'
 const desktop=location.protocol==='dsh-app:' && location.host==='app'
 import {approvalKey,approved,remember} from './approval.mjs'
-function local(signal,action='check'){
- return fetch('/dictation/local',{method:'POST',signal,redirect:'error',headers:{'X-Dictation-Client':desktop?'desktop':'web','X-Dictation-Model':action}})
+function local(signal,action='check',sessionId){
+ const query=sessionId?'?sessionId='+encodeURIComponent(sessionId):''
+ return fetch('/dictation/local'+query,{method:'POST',signal,redirect:'error',headers:{'X-Dictation-Client':desktop?'desktop':'web','X-Dictation-Model':action}})
 }
 import {createElement as h,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {id,remote,protocol,stopBudget} from '../contract'
@@ -91,35 +92,22 @@ export async function apply(ctx){
    r.attachments=attachments
    return r
   }
-  function selected(view){
-   return view.status==='ready'&&view.routable&&!view.pending?view.current:null
-  }
-  async function run(r,directory,route,ticket,context){
+  async function run(r,directory,ticket,context,prepare,insertion){
    const {signal,sessionId}=r
-   const provider=route?.provider??'',model=route?.model??''
-   const snapshot=()=>directory.store.getSnapshot()
    const explicitSelection=()=>ctx.sessions.binding(sessionId)?.session.projections.faceOf('modelSelection').getSnapshot()?.next??null
+   let conversationModel=null
    let issue='error.start'
    try{
-    let available=!!route,configured=false
-    r.mode=available?'':'mode.unavailable'
-    const off=directory.store.subscribe(()=>{
-     if(signal.aborted)return
-     const next=selected(snapshot())
-     if(!route)return
-     // A blank Session follows the global default. Another Session changing
-     // that default is not a change to the route fixed for this round.
+    r.mode=''
+    // The Host monitors the cleanup recipient. Only an explicit, settled main
+    // model change interrupts capture; global default drift on a blank Session does not.
+    function checkPrimary(){
+     if(signal.aborted||!conversationModel)return
      const chosen=explicitSelection()
-     if(chosen&&(chosen.model!==model||chosen.provider!==provider))
-      return r.finish(false,'error.modelChanged')
-     // DSH refreshes its catalog during locale changes. Loading alone does
-     // not revoke a confirmed route. The Host rechecks it before calling.
-     if(snapshot().status==='loading'&&!snapshot().pending)return
-     if(!available||next)return
-     available=false
-     r.mode='mode.unavailable';publish()
-     if(configured)try{r.stream.send({routeAvailable:available})}catch{r.interrupt()}
-    })
+     if(chosen&&(chosen.provider!==conversationModel.provider||chosen.model!==conversationModel.model))
+      r.finish(false,'error.modelChanged')
+    }
+    const off=directory.store.subscribe(checkPrimary)
     signal.addEventListener('abort',off,{once:true})
     const stream=r.stream=ctx.remote.dictation.listen(sessionId,ticket,signal)
     let sender
@@ -127,14 +115,27 @@ export async function apply(ctx){
      if(signal.aborted)return
      if(e.type==='ready'){
       if(e.protocol!==protocol)throw new DictationError('error.version')
-      stream.send({provider,model,context})
-      configured=true
-      if(route&&!available)stream.send({routeAvailable:false})
+      if(!r.draft?.valid())throw new DictationError('error.draftChanged')
+      conversationModel=e.primary
+      const route=e.route
+      checkPrimary()
+      if(signal.aborted)return
+      const key=route?approvalKey(route.provider,route.model):null
+      if(key&&!approved(key)){
+       r.finish()
+       prepare({kind:'consent',destination:key,model:route.provider+' / '+route.model,span:insertion})
+       return
+      }
+      if(!route){r.mode='mode.unavailable';publish()}
+      stream.send({provider:route?.provider??'',model:route?.model??'',context:route?context:''})
+      if(signal.aborted)return
       const audio={send:frame=>stream.send(frame),end:()=>stream.send({audioEnd:true})}
       sender=audioSender(audio,e.window,signal,()=>r.interrupt('error.lag'))
       issue='error.micUnavailable'
       r.listening(await capture(signal,sender.push,msg=>r.interrupt(msg),r.meter))
       issue='error.interrupted'
+     }else if(e.type==='unavailable'){
+      r.mode='mode.unavailable';publish()
      }else if(e.type==='ack')sender.acknowledge(e.seq)
      else if(e.type==='error')throw new DictationError(r.stop?'error.interrupted':'error.load')
      else r.accept(e)
@@ -401,8 +402,9 @@ export async function apply(ctx){
     if(setup.kind==='consent'){
      const persisted=remember(setup.destination)
      returnFocus()
-     toggle(setup.span,!persisted)
-    }else download(setup.destination)
+     return toggle(setup.span,!persisted)
+    }
+    return download(setup.destination)
    }
    async function download(destination){
     if(active||current.current)return
@@ -463,28 +465,33 @@ export async function apply(ctx){
      bind(r,card,editor)
      issue='error.start'
      if(snapshot().status==='idle')void directory.load().catch(()=>{})
-     const res=await local(signal)
+     const res=await local(signal,'check',sessionId)
      signal.throwIfAborted()
      if(res.status===409)throw new DictationError('error.busy')
      if(!res.ok&&res.status!==428)throw new DictationError('error.start')
      const ticket=await res.text()
      signal.throwIfAborted()
-     const route=selected(snapshot())
-     const provider=route?.provider??'',model=route?.model??''
-     const destination=route?approvalKey(provider,model):null
-     const needsConsent=destination&&!approved(destination)
-     if(res.status===428||needsConsent){
+     // A missing speech model returns a byte count, never a stream ticket.
+     if(res.status===428){
+      let destination=null,model=null
+      try{
+       const raw=res.headers.get('X-Dictation-Route')
+       const route=raw?JSON.parse(decodeURIComponent(raw)):null
+       if(typeof route?.provider==='string'&&route.provider&&typeof route.model==='string'&&route.model){
+        const key=approvalKey(route.provider,route.model)
+        destination=approved(key)?null:key
+        model=route.provider+' / '+route.model
+       }
+     }catch{}
       r.finish()
-      prepare({kind:res.status===428?'install':'consent',mb:Math.ceil(Number(ticket)/1e6),
-        resume:res.headers.get('X-Dictation-Resume')==='1',span:insertion,
-        destination:needsConsent?destination:null,model:route?provider+' / '+model:null})
+      prepare({kind:'install',mb:Math.ceil(Number(ticket)/1e6),resume:res.headers.get('X-Dictation-Resume')==='1',destination,model})
       return
      }
      if(!draft.valid())throw new DictationError('error.draftChanged')
      if(document.activeElement===ref.current)editor.focus({preventScroll:true})
      const context=(draft.nearby+'\n'+recent(chat)).slice(0,800)
      r.hold=retain(sessionId)
-     return run(r,directory,route,ticket,context)
+     return run(r,directory,ticket,context,prepare,insertion)
     }catch(e){
      if(signal.aborted)return
      handleFailure(r,e,issue)

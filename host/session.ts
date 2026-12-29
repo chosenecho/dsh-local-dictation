@@ -1,5 +1,5 @@
 import {missing,download,hasPartial} from './setup'
-import {polish} from './cleanup'
+import {bindAuxiliary,current as currentPrimary,listed,polish} from './cleanup'
 import {Resident} from './resident.mjs'
 import {randomUUID} from 'node:crypto'
 import {Readable} from 'node:stream'
@@ -9,8 +9,10 @@ import {remote,id,protocol,stopBudget,writeReserve} from '../contract'
 export default class Dictation extends TypertRemoteService {
   static inject=['typert','webServer','sessionQuery','agents','llm','agentDefaultModel']
   state={pool:new Resident(new URL('./host/worker.mjs',import.meta.url)),busy:false,tickets:new Map()}
+  auxiliary=null
   constructor(ctx){
     super(ctx,'localDictation',{namespace:'dictation'})
+    this.auxiliary=bindAuxiliary(ctx)
     const state=this.state
     ctx.effect(()=>ctx.typert.register({package:id,face:'host',schemas:[],invocations:remote.descriptors,model:{objects:[],events:[],services:[]}}))
     const preload=async()=>{
@@ -41,7 +43,20 @@ export default class Dictation extends TypertRemoteService {
         return
       }
       const bytes=await missing(state.repair)
-      if(bytes)return res.writeHead(428,{'X-Dictation-Resume':await hasPartial()?'1':'0'}).end(String(bytes))
+      if(bytes){
+       const headers={'X-Dictation-Resume':await hasPartial()?'1':'0','Cache-Control':'no-store'}
+       const sid=new URL(req.url??'/dictation/local','http://127.0.0.1').searchParams.get('sessionId')
+       if(sid){
+        const ctrl=new AbortController()
+        res.once('close',()=>ctrl.abort())
+        try{
+          const {route}=await resolveRoute(ctx,sid,this.auxiliary,ctrl.signal)
+          if(route&&await listed(ctx.llm,route,AbortSignal.any([ctrl.signal,AbortSignal.timeout(12000)])))
+            headers['X-Dictation-Route']=encodeURIComponent(JSON.stringify(route))
+        }catch{}
+       }
+       return res.writeHead(428,headers).end(String(bytes))
+      }
       state.repair=false
       for(const [key,until] of state.tickets)if(until<Date.now())state.tickets.delete(key)
       if(state.tickets.size>=16)return res.writeHead(429).end()
@@ -58,18 +73,35 @@ export default class Dictation extends TypertRemoteService {
     const state=this.state
     if(inv.peer.principal.kind!=='owner'||!(state.tickets.get(ticket)>Date.now())||state.busy||state.downloading)throw Error('无法启动本机听写')
     state.tickets.delete(ticket)
-    return listen(this.ctx,state,inv,sessionId,signal)
+    return listen(this.ctx,state,inv,sessionId,signal,this.auxiliary)
   }
 }
-async function* listen(ctx,state,inv,sid,signal){
+async function resolveRoute(ctx,sid,auxiliary,signal){
+ const deadline=AbortSignal.any([signal,AbortSignal.timeout(12000)])
+ let primary
+ try{
+  const active=await currentPrimary(ctx,sid,deadline)
+  deadline.throwIfAborted()
+  if(!active?.model||!active.provider)return {}
+  primary={provider:active.provider,model:active.model}
+  const {route,configure}=await auxiliary.resolve(primary,deadline)
+  deadline.throwIfAborted()
+  if(route?.provider&&route.model&&typeof configure==='function')return {primary,route:{provider:route.provider,model:route.model},configure}
+ }catch{signal.throwIfAborted()}
+ return {primary}
+}
+async function* listen(ctx,state,inv,sid,signal,auxiliary){
   if(state.busy)throw Error('正在听写')
   state.busy=true
   const id=randomUUID()
   const queue=new Readable({objectMode:true,read(){}})
   let worker,started=false,complete=false,ended=false,seq=0,consumed=0
-  let selection,drained=false,deadline,revision=0
+  let selection,cleanupSelection,drained=false,deadline,revision=0
   const segments=new Map<number,{rev:number,text:string}>()
   const cleanup=new AbortController()
+  const cleanupSignal=AbortSignal.any([signal,cleanup.signal])
+  const unsubscribe=[],checks=new Set<Promise<void>>()
+  let ready=false
   let routeAvailable=false,cutoff=Infinity,audioEnded=false,finalized=false,raw=''
   const active=()=>!ended&&!finalized&&!signal.aborted&&!queue.destroyed
   const stop=()=>{if(!ended)queue.push(null)}
@@ -95,6 +127,28 @@ async function* listen(ctx,state,inv,sid,signal){
     cleanup.abort()
     finalize()
   }
+  function invalidate(){
+    if(!active()||cleanupSignal.aborted)return
+    routeAvailable=false
+    cleanup.abort()
+    if(ready)publish({type:'unavailable'})
+    else delete cleanupSelection.route
+    if(drained)finalize()
+  }
+  function checkCatalog(){
+    if(cleanupSignal.aborted)return
+    const {route}=cleanupSelection
+    try{
+      if(!ctx.llm.listProviders().some(p=>p.id===route.provider))return invalidate()
+    }catch{return invalidate()}
+    const deadline=AbortSignal.any([cleanupSignal,AbortSignal.timeout(12000)])
+    const pending=listed(ctx.llm,route,deadline).then(ok=>{if(!ok)invalidate()},invalidate)
+    checks.add(pending)
+    void pending.finally(()=>checks.delete(pending))
+  }
+  async function waitForCatalog(){
+    while(checks.size&&!cleanupSignal.aborted)await Promise.all(checks)
+  }
   function startClosing(stoppingAt){
     if(cutoff!==Infinity)return
     const now=Date.now()
@@ -116,15 +170,22 @@ async function* listen(ctx,state,inv,sid,signal){
     segments.clear()
     if(!raw.trim())raw=''
     if(!raw||!routeAvailable||performance.now()>=cutoff)return finalize()
-    const cleanupSignal=AbortSignal.any([signal,cleanup.signal])
-    polish(ctx,sid,selection,raw,cleanupSignal,()=>publish({type:'polishing',raw})).then(result=>finalize(result),()=>finalize())
+    // Catch catalog changes even if the provider has not emitted its update yet.
+    checkCatalog()
+    if(!routeAvailable)return
+    polish(ctx,sid,{...selection,...cleanupSelection,waitForCatalog},raw,cleanupSignal,()=>publish({type:'polishing',raw})).then(result=>finalize(result),()=>finalize())
   }
   const receive=e=>{
     if(e.id!==id||!active()||drained)return
     delete e.id
     if(e.type==='ack')consumed=e.seq
-    if(e.type==='ready')e.protocol=protocol
-    if(e.type==='ready')e.window=Math.min(90,Math.floor((inv.uplinkWindow?.maxBytes??65536)/(480+(inv.uplinkWindow?.frameOverheadBytes??0))))
+    if(e.type==='ready'){
+      ready=true
+      e.protocol=protocol
+      e.window=Math.min(90,Math.floor((inv.uplinkWindow?.maxBytes??65536)/(480+(inv.uplinkWindow?.frameOverheadBytes??0))))
+      if(cleanupSelection.route)e.route=cleanupSelection.route
+      if(cleanupSelection.primary)e.primary=cleanupSelection.primary
+    }
     // Both worker events describe a local segment; only worker.done ends ASR.
     if(e.type==='partial'||e.type==='commit')return updateSegment(e)
     if(e.type==='done')return finishRecording()
@@ -134,6 +195,15 @@ async function* listen(ctx,state,inv,sid,signal){
     const lease=await ctx.sessionQuery.observeSession(sid,{projectionMode:'none',signal})
     lease[Symbol.dispose]()
     signal.throwIfAborted()
+    cleanupSelection=await resolveRoute(ctx,sid,auxiliary,signal)
+    if(cleanupSelection.route){
+      const {provider}=cleanupSelection.route
+      unsubscribe.push(ctx.on('llm/adapters-updated',checkCatalog))
+      unsubscribe.push(ctx.on('llm/models-updated',id=>{if(id===provider)checkCatalog()}))
+      checkCatalog()
+      await waitForCatalog()
+      signal.throwIfAborted()
+    }
     try{worker=await state.pool.acquire(signal)}
     catch{
       if(!signal.aborted){state.repair=true;yield {type:'error'}}
@@ -154,16 +224,13 @@ async function* listen(ctx,state,inv,sid,signal){
         if(!selection){
           if(!('context' in frame))throw Error('缺少模型信息')
           selection=frame
-          routeAvailable=!!(frame.model&&frame.provider)
+          const route=cleanupSelection.route
+          if(frame.provider!==(route?.provider??'')||frame.model!==(route?.model??''))throw Error('route mismatch')
+          routeAvailable=!!route&&!cleanupSignal.aborted
           continue
         }
         if('stoppingAt' in frame){
           startClosing(frame.stoppingAt)
-          continue
-        }
-        if('routeAvailable' in frame){
-          routeAvailable=routeAvailable&&frame.routeAvailable
-          if(!routeAvailable)fallback()
           continue
         }
         if('useOriginal' in frame){
@@ -195,6 +262,7 @@ async function* listen(ctx,state,inv,sid,signal){
     }
   }finally{
     ended=true;clearTimeout(deadline);cleanup.abort();segments.clear();raw=''
+    for(const off of unsubscribe)off()
     signal.removeEventListener('abort',stop)
     worker?.off('message',receive).off('exit',failed).off('error',failed)
     if(complete)state.pool.retry=true

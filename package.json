@@ -1,7 +1,7 @@
 {
   "name": "dsh-voice-input-together",
   "version": "0.4.2",
-  "description": "Dictate in Chinese or English. Your chat model cleans up the text when you stop.",
+  "description": "Dictate in Chinese or English. The model you approve refines the text when you stop.",
   "author": "ChosenEcho",
   "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://github.com/ChosenEcho/dsh-local-dictation#readme",
@@ -61,7 +61,7 @@
     "regression": "python -B tests/regression/run.py",
     "baseline:update": "python -B tests/regression/run.py --update",
     "build": "node build.mjs",
-    "test": "node --test tests/audio-sender.test.mjs tests/session.test.mjs tests/locales.test.mjs tests/dictation.test.mjs tests/model-migration.test.mjs",
+    "test": "node --test tests/audio-sender.test.mjs tests/session.test.mjs tests/cleanup.test.mjs tests/locales.test.mjs tests/dictation.test.mjs tests/model-migration.test.mjs",
     "test:harness": "python tests/harness.py",
     "test:asr": "node --test tests/asr.test.mjs tests/resident.test.mjs"
   },
@@ -72,6 +72,7 @@
   "devDependencies": {
     "esbuild": "0.28.2",
     "@deepseek-ai/dsh-typert-protocol": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-auxiliary-model": "0.4.0-rc.1",
     "zod": "4.6.6",
     "@deepseek-ai/dsh-llm": "0.4.0-rc.1"
   },
@@ -91,6 +92,7 @@
   ],
   "peerDependencies": {
     "@deepseek-ai/dsh-typert-protocol": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-auxiliary-model": "0.4.0-rc.1",
     "zod": "4.6.6",
     "@deepseek-ai/dsh-llm": "0.4.0-rc.1"
   },
@@ -102,6 +104,9 @@
       "optional": true
     },
     "@deepseek-ai/dsh-llm": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-auxiliary-model": {
       "optional": true
     }
   }

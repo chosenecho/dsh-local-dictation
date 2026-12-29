@@ -77,7 +77,14 @@ globalThis.CSS = {highlights: new Map()}
 window.Highlight = class {}
 globalThis.innerWidth = 1000
 ctx.shortcuts.catalog = {getSnapshot: () => []}
-ctx.modelDirectories = {directoryFor: () => ({store: {getSnapshot: () => ({status: 'ready'})}})}
+ctx.modelDirectories = {directoryFor: () => ({store: {subscribe: () => () => {}, getSnapshot: () => ({status: 'ready'})}})}
+let readProjection = () => ({next: null})
+const fakeSession = {
+  getSnapshot: () => ({removed: false}), subscribe: () => () => {},
+  projections: {faceOf: key => key === 'modelSelection' ? {getSnapshot: () => readProjection()} : {getSnapshot: () => undefined}},
+}
+const fakeBinding = {session: fakeSession}
+ctx.sessions = {retain: () => ({binding: fakeBinding, release() {}}), binding: () => fakeBinding, subagentAddress: () => undefined}
 const editor = Object.assign(new EventTarget(), {
   isContentEditable: true, isConnected: true, childNodes: [], closest: () => null,
   contains: el => el === editor,
@@ -199,4 +206,108 @@ test('V2 search leaves the download panel open until its own Escape', t => {
   assert.equal(dismissed, 0)
   assert.ok(escape(el))
   assert.equal(dismissed, 1)
+})
+
+// Keep the installed button's state across renders, without mounting a browser.
+function renderButton(t) {
+  const state = []
+  let cursor = 0
+  t.mock.method(react, 'useState', initial => {
+    const index = cursor++
+    if (!(index in state)) state[index] = initial
+    return [state[index], value => { state[index] = value }]
+  })
+  return () => { cursor = 0; return activity().props }
+}
+
+for (const outcome of ['cancel', 'failed', 'done']) {
+  test(`First download and cleanup authorization: ${outcome}`, async t => {
+    const render = renderButton(t)
+    const route = {provider: 'test-provider', model: '整理 B'}
+    const calls = [], saved = new Map()
+    globalThis.localStorage = {getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v)}
+    t.after(() => { delete globalThis.localStorage })
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+      const action = options.headers['X-Dictation-Model']
+      calls.push(action)
+      if (action === 'download') return new Response(JSON.stringify({[outcome]: true}) + '\n')
+      assert.equal(url, '/dictation/local?sessionId=test')
+      return new Response('615000000', {status: 428, headers: {
+        'X-Dictation-Route': encodeURIComponent(JSON.stringify(route)),
+      }})
+    })
+    await render().toggle()
+    const view = render()
+    assert.equal(view.setup.kind, 'install')
+    assert.equal(view.setup.mb, 615)
+    assert.equal(view.setup.model, 'test-provider / 整理 B')
+    assert.equal(saved.size, 0)
+    if (outcome === 'cancel') view.dismiss()
+    else await view.confirm()
+    assert.deepEqual(calls, outcome === 'cancel' ? ['check'] : ['check', 'download'])
+    assert.deepEqual([...saved], outcome === 'done' ? [['dsh-local-dictation:editing:v1:["test-provider","整理 B"]','1']] : [])
+    assert.equal(render().setup, null)
+  })
+}
+
+test('Changing provider during confirmation requires new consent before capture or context', async t => {
+  const render = renderButton(t), saved = new Map(), sent = []
+  const primary = {provider: 'chat', model: 'A'}
+  const providers = ['one', 'two']
+  globalThis.localStorage = {getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v)}
+  t.after(() => { delete globalThis.localStorage; delete ctx.remote.dictation })
+  t.mock.method(globalThis, 'fetch', async () => new Response('ticket'))
+  t.mock.method(ctx.modelDirectories, 'directoryFor', () => ({store: {
+    subscribe: () => () => {}, getSnapshot: () => ({status: 'ready', routable: true, current: primary}),
+  }}))
+  ctx.remote.dictation = {listen: () => ({
+    send: frame => sent.push(frame),
+    async *[Symbol.asyncIterator]() {
+      yield {type: 'ready', protocol: 6, primary, route: {provider: providers.shift(), model: 'B'}}
+    },
+  })}
+  await render().toggle()
+  assert.equal(render().setup.model, 'one / B')
+  await render().confirm()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(render().setup.model, 'two / B')
+  render().dismiss()
+  assert.deepEqual([...saved.keys()], ['dsh-local-dictation:editing:v1:["one","B"]'])
+  assert.deepEqual(sent, [])
+})
+
+test('Changing effort or failing to switch keeps B, confirmed main change interrupts', async t => {
+  const render = renderButton(t), sent = [], aborted = []
+  const primary = {provider: 'chat', model: 'A'}, route = {provider: 'helper', model: 'B'}
+  const changed = {...primary, model: 'C'}
+  let notify, view = {status: 'ready', current: primary, routable: true}
+  readProjection = () => ({next: view.current})
+  globalThis.localStorage = {getItem: () => '1'}
+  t.after(() => { delete globalThis.localStorage; delete ctx.remote.dictation })
+  t.mock.method(globalThis, 'fetch', async () => new Response('ticket'))
+  t.mock.method(ctx.modelDirectories, 'directoryFor', () => ({store: {
+    subscribe: callback => { notify = callback; return () => {} }, getSnapshot: () => view,
+  }}))
+  ctx.remote.dictation = {listen: (_, ticket, signal) => ({
+    send(frame) {
+      sent.push(frame)
+      if (sent.length !== 1) return
+      const effort = {...primary, reasoningEffort: 'high'}
+      for (const update of [
+        {status: 'selecting', pending: effort}, {status: 'ready', current: effort, pending: null},
+        {status: 'selecting', pending: changed}, {status: 'error', pending: null},
+        {status: 'ready', current: changed},
+      ]) {
+        view = {...view, ...update}
+        notify()
+        aborted.push(signal.aborted)
+      }
+    },
+    async *[Symbol.asyncIterator]() { yield {type: 'ready', protocol: 6, primary, route, window: 50} },
+  })}
+  await render().toggle()
+  assert.deepEqual(aborted, [false, false, false, false, true])
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].model, 'B')
+  assert.equal(render().error, 'error.modelChanged')
 })

@@ -1,6 +1,7 @@
 """Run a disposable DSH Web profile with actual X-ASR and a scripted local LLM."""
 from pathlib import Path
 import json, os, shutil, socket, subprocess, sys, tempfile, threading, time
+from urllib.parse import quote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 
@@ -40,7 +41,7 @@ client.write_text(bundle.replace('return module.exports}})',"""return (p=>({...p
    input.removeAttachment('fixture-attachment')
   },
   change:id=>ctx.conversation.input.for(ctx.sessions.binding(id).ctx).setDraft('changed'),
-  changeModel:async(id,model='b-only')=>(await ctx.modelDirectories.directoryFor(id).select({provider:'lab',model})).ok,
+  changeModel:async(id,model='b-only')=>(await ctx.modelDirectories.directoryFor(id).select({provider:'conversation',model})).ok,
   selected:id=>ctx.modelDirectories.directoryFor(id).store.getSnapshot().current?.model
  }
  window.savedLanguage=()=>ctx.configForms.get('locale').getSnapshot().value?.preference
@@ -97,11 +98,13 @@ class Handler(BaseHTTPRequestHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 models=[dict(id='lab-only',name='Lab',contextWindow=65536+131072,maxTokens=131072)]
-if '--background' in sys.argv:models.append(dict(id='b-only',name='Other',contextWindow=65536+131072,maxTokens=131072))
 route=dict(displayName='Lab',apiKeyEnv='TEST_KEY',api='openai-completions',baseURL=f'http://127.0.0.1:{server.server_port}/v1',models=models)
 patch=[dict(id='ui-settings-general',config=dict(welcomeNoticeVersion='2026-09-28.1')),dict(id='working-directory',config=dict(defaultDirectory=str(work)))]
 if '--local' not in sys.argv:
- patch.extend([dict(id='llm-pi-ai',config=dict(providers={'lab':route})),dict(id='agent-default-model',config=dict(provider='lab',model='lab-only'))])
+ chat_models=[{**route['models'][0],'id':'chat-only'}]
+ if '--background' in sys.argv:chat_models.append({**route['models'][0],'id':'b-only','name':'Other'})
+ chat={**route,'models':chat_models}
+ patch.extend([dict(id='llm-pi-ai',config=dict(providers={'lab':route,'conversation':chat})),dict(id='agent-default-model',config=dict(provider='conversation',model='chat-only')),dict(id='auxiliary-model',config=dict(model=dict(provider='lab',model='lab-only')))])
 pkg={'name':'voice-lab','private':True,'dependencies':{'dsh-voice-input-together':json.loads((plugin/'package.json').read_bytes())['version']},'dsh':{'profile':{'bundles':['@deepseek-ai/dsh-base','@deepseek-ai/dsh-web-app','dsh-voice-input-together']}}}
 for name,data in [('package.json',pkg),('cordis.yml',[]),('cordis.patch.yml',patch)]:
  (profile/name).write_text(json.dumps(data),'utf8')
@@ -154,6 +157,9 @@ try:
   page.goto(next(x.split('dsh web: ')[1] for x in log.read_text().splitlines() if 'dsh web:' in x))
   page.wait_for_function("()=>window.addTestWorkspace!==undefined",timeout=35000)
   page.wait_for_timeout(2200)
+  intro=page.get_by_role('dialog',name='Get started' if language=='en' else '开始使用')
+  page.add_locator_handler(intro,lambda:page.keyboard.press('Escape'))
+  if intro.count():page.keyboard.press('Escape')
   if '--background' in sys.argv:
    a=page.evaluate('path=>testSessions.create(path)',str(work))
    page.evaluate('sid=>testSessions.show(sid)',a)
@@ -165,12 +171,11 @@ try:
     page.get_by_label('New session in work' if language=='en' else '在“work”中新建会话',exact=True).first.click(timeout=12000)
   page.locator('#dictation').wait_for(timeout=35000)
   page.wait_for_timeout(1200)
-  intro=page.get_by_role('dialog',name='Get started' if language=='en' else '开始使用')
-  if intro.count():intro.get_by_role('button').first.click()
+  if intro.count():page.keyboard.press('Escape')
   if native:
    page.evaluate('lang=>switchLanguage(lang)',language)
    page.wait_for_timeout(600)
-   if intro.count():intro.get_by_role('button').first.click()
+   if intro.count():page.keyboard.press('Escape')
    page.screenshot(path=lab/'native.png')
   ed=page.locator('[contenteditable=true]:visible').last
   btn=page.locator('#dictation')
@@ -224,6 +229,61 @@ try:
      assert not page.locator('[data-dictation-blocked]').count() and not dim()
    def holds(sid=None):
     return page.evaluate('sid=>testSessions.holds(sid)',a if sid is None else sid)
+   def b11_branch(explicit):
+    mark=len(requests)
+    commit_mark=page.evaluate("()=>(window.__dictationCommits??[]).length")
+    if explicit:
+     assert page.evaluate('sid=>testSessions.changeModel(sid,"chat-only")',a)
+     page.wait_for_function("sid=>testSessions.selected(sid)==='chat-only'",arg=a)
+    seed()
+    start()
+    assert page.evaluate('sid=>testSessions.selected(sid)',a)=='chat-only'
+    show(other[0],True)
+    ed.click()
+    ed.evaluate("el=>{el.focus();getSelection().selectAllChildren(el)}")
+    page.keyboard.insert_text('other-draft-marker')
+    page.wait_for_timeout(150)
+    assert ed.inner_text()=='other-draft-marker'
+    assert page.evaluate('sid=>testSessions.changeModel(sid)',other[0])
+    page.wait_for_function("sid=>testSessions.selected(sid)==='b-only'",arg=other[0])
+    page.wait_for_timeout(3000)
+    choices=page.evaluate('ids=>ids.map(sid=>testSessions.selected(sid))',[a,other[0]])
+    print('fixture model choices:',choices,flush=True)
+    assert choices[1]=='b-only'
+    assert choices[0]==('chat-only' if explicit else 'b-only')
+    assert page.evaluate("tracks.at(-1).readyState==='live'")
+    if explicit:assert holds(a)==1
+    btn.click()
+    state('idle')
+    new_requests=requests[mark:]
+    print('B11 request count, expected model, foreign marker present:',len(new_requests),[r.get('model') for r in new_requests],'other-draft-marker' in json.dumps(requests),flush=True)
+    if explicit:
+     assert len(new_requests)==1 and new_requests[0].get('model')=='lab-only'
+    else:
+     assert len(new_requests)==0
+    assert 'other-draft-marker' not in json.dumps(requests)
+    assert ed.inner_text()=='other-draft-marker'
+    assert page.evaluate('sid=>testSessions.changeModel(sid,"chat-only")',other[0])
+    page.wait_for_function("sid=>testSessions.selected(sid)==='chat-only'",arg=other[0])
+    show(a)
+    assert holds()==0
+    page.wait_for_function("sid=>testSessions.selected(sid)==='chat-only'",arg=a)
+    result=ed.inner_text()
+    new_commits=page.evaluate("({sid,mark})=>(window.__dictationCommits??[]).slice(mark).filter(c=>c.sessionId===sid)",{'sid':a,'mark':commit_mark})
+    assert len(new_commits)==1
+    if explicit:
+     assert new_commits[0].get('reason')=='polished'
+     assert result=='前文｜整理成功。后文'
+     print('B11 explicit primary: one lab-only request, no B draft, A filled once OK',flush=True)
+    else:
+     assert new_commits[0].get('reason') in ('local','fallback')
+     assert result=='前文｜'+new_commits[0].get('text','')+'后文','A did not retain local transcript'
+     print('B11 default drift: zero requests, local transcript retained, A filled once OK',flush=True)
+    show(other[0])
+    assert ed.inner_text()=='other-draft-marker'
+    show(a)
+    assert ed.inner_text()==result
+    print('restored B model and global default to chat-only',flush=True)
    page.evaluate('''()=>{
     const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     window.tracks=[]
@@ -333,51 +393,17 @@ try:
    assert holds()==0 and not dim()
    print('background shortcut from B page focus OK',flush=True)
    if '--local' not in sys.argv:
+    b11_branch(False)
+    b11_branch(True)
+    mark=len(requests)
     seed()
     start()
-    assert page.evaluate('sid=>testSessions.selected(sid)',a)=='lab-only'
-    show(other[0],True)
-    ed.click()
-    ed.evaluate("el=>{el.focus();getSelection().selectAllChildren(el)}")
-    page.keyboard.insert_text('other-draft-marker')
-    page.wait_for_timeout(150)
-    assert ed.inner_text()=='other-draft-marker'
-    assert page.evaluate('sid=>testSessions.changeModel(sid)',other[0])
-    page.wait_for_function("sid=>testSessions.selected(sid)==='b-only'",arg=other[0])
-    page.wait_for_timeout(3000)
-    choices=page.evaluate('ids=>ids.map(sid=>testSessions.selected(sid))',[a,other[0]])
-    print('fixture model choices:',choices,flush=True)
-    assert choices[0]=='b-only'
-    assert page.evaluate("tracks.at(-1).readyState==='live'")
-    mark=len(requests)
-    btn.click()
-    state('idle')
-    new_requests=requests[mark:]
-    print('B11 request count, expected model, foreign marker present:',len(new_requests),[r.get('model') for r in new_requests],'other-draft-marker' in json.dumps(requests),flush=True)
-    assert all(r.get('model')=='lab-only' for r in new_requests)
-    assert len(new_requests)<=1 and 'other-draft-marker' not in json.dumps(requests)
-    assert ed.inner_text()=='other-draft-marker'
-    assert page.evaluate('sid=>testSessions.changeModel(sid,"lab-only")',other[0])
-    page.wait_for_function("sid=>testSessions.selected(sid)==='lab-only'",arg=other[0])
-    show(a)
-    assert holds()==0
-    page.wait_for_function("sid=>testSessions.selected(sid)==='lab-only'",arg=a)
-    result=ed.inner_text()
-    if new_requests:
-     assert len(new_requests)==1 and result=='前文｜整理成功。后文'
-    else:
-     assert result.startswith('前文｜') and result.endswith('后文') and result!='前文｜后文'
-    print('restored B model and global default to lab-only',flush=True)
-    print('B11 different selection: A model only, single request or safe fallback, no B draft, applied once OK',flush=True)
-    seed()
-    start()
-    mark=len(requests)
     assert page.evaluate('sid=>testSessions.changeModel(sid,"b-only")',a)
     state('idle')
     assert holds()==0 and page.evaluate("tracks.at(-1).readyState==='ended'")
     assert len(requests)==mark
-    assert page.evaluate('sid=>testSessions.changeModel(sid,"lab-only")',a)
-    page.wait_for_function("sid=>testSessions.selected(sid)==='lab-only'",arg=a)
+    assert page.evaluate('sid=>testSessions.changeModel(sid,"chat-only")',a)
+    page.wait_for_function("sid=>testSessions.selected(sid)==='chat-only'",arg=a)
     print('A own model change still stops without reassigning route OK',flush=True)
    show(other[0])
    seed()
@@ -713,6 +739,7 @@ try:
     btn.click()
     state('idle')
     assert len(requests)==n and not dim()
+    assert all(req['model']=='lab-only' for req in requests)
     body=requests[-1]['messages'][-1]['content']
     transcript=json.loads(body if isinstance(body,str) else body[0]['text'])['本次转写']
     expected='整理成功。' if n!=3 else transcript
@@ -770,7 +797,7 @@ try:
   page.reload()
   btn.wait_for(timeout=35000)
   page.wait_for_timeout(1500)
-  if intro.count():intro.get_by_role('button').first.click()
+  if intro.count():page.keyboard.press('Escape')
   seed()
   start()
   assert not panel.count()
@@ -790,11 +817,12 @@ try:
   if '--languages' in sys.argv:
    for lang in languages:
     switch(lang)
-    page.route('**/dictation/local',lambda route:route.fulfill(status=409),times=1)
+    page.route('**/dictation/local?sessionId=*',lambda route:route.fulfill(status=409),times=1)
     btn.click()
     page.get_by_text(messages(lang)['error.busy'],exact=True).wait_for(timeout=5000)
   page.evaluate("key=>localStorage.removeItem(key)",approval)
-  page.route('**/dictation/local',lambda route:route.fulfill(status=428,body='615000000'),times=1)
+  target={} if '--local' in sys.argv else {'X-Dictation-Route':quote(json.dumps(dict(provider='lab',model='lab-only')))}
+  page.route('**/dictation/local?sessionId=*',lambda route:route.fulfill(status=428,headers=target,body='615000000'),times=1)
   btn.click()
   install=page.get_by_text(ui['action.download'] if '--local' in sys.argv else ui['action.downloadEdit'],exact=True)
   install.wait_for()
@@ -832,7 +860,7 @@ try:
   page.get_by_text(ui['action.cancel'],exact=True).click()
   state('idle')
   assert not remembered()
-  page.route('**/dictation/local',lambda route:route.fulfill(status=428,headers={'X-Dictation-Resume':'1'},body='300000000'),times=1)
+  page.route('**/dictation/local?sessionId=*',lambda route:route.fulfill(status=428,headers={**target,'X-Dictation-Resume':'1'},body='300000000'),times=1)
   btn.click()
   resume=page.get_by_text(ui['action.resume'] if '--local' in sys.argv else ui['action.resumeEdit'],exact=True)
   resume.wait_for()
@@ -842,6 +870,11 @@ try:
   state('idle')
   assert remembered()==(None if '--local' in sys.argv else '1')
   assert not errors,errors
+  if '--local' in sys.argv:assert not requests
+  else:assert requests and all(req['model']=='lab-only' for req in requests)
+  (lab/'web-result.json').write_text(json.dumps(dict(
+   requests=len(requests),models=sorted(set(req['model'] for req in requests)),
+   locales=languages if '--languages' in sys.argv else [language])),encoding='utf8')
   print('PASS',len(requests))
 finally:
  if 'chrome' in globals():
