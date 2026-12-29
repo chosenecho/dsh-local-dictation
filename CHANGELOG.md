@@ -1,5 +1,9 @@
 # 更新记录
 
+## [0.5.1](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.5.1) · 2026-12-29
+
+- 听写整理会更主动地删去空泛铺垫、合并重复表达，让长句更简洁，同时保留原有语气、具体要求和限制。
+
 ## [0.5.0](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.5.0) · 2026-12-29
 
 - 开始听写后，切换应用、最小化窗口或切换会话都能继续转写。可以在其他会话用原位置的停止键或听写快捷键结束录音。结果只写回启动听写的会话。
