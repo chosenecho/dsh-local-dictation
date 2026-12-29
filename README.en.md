@@ -26,7 +26,9 @@ Dictate in DeepSeek Harness (DSH) and see the transcript appear locally. When yo
 
 [Ask AI to install this plugin (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-This release targets only DeepSeek Harness Desktop `0.4.0-rc.1` on **Windows x64**. Installing dependencies and downloading the speech model require internet access.
+Dictate Together `0.5.0` targets only DeepSeek Harness Desktop `0.4.0-rc.1` on **Windows x64**. Installing dependencies and downloading the speech model require internet access.
+
+**Upgrade notice** — The microphone stays on when you switch conversations or minimize the window. Click **Stop** before leaving if you want to end recording. Check the cleanup provider and model before your first recording after the upgrade.
 
 - **Same package name** — Update the plugin, fully quit DSH and restart it. When upgrading from 0.4.1 or earlier, you may need one more download if DSH removes the old package first. You can [back up the model](#back-up-the-model) beforehand.
 - **Moving from Local Dictation** — The package name changed in 0.3.0. The old package `dsh-local-dictation` won't update automatically. Back up the model, disable and uninstall the old package, restart DSH, install the new package and restart again. **Never install both together.** Keep the same DSH profile and site storage to reuse valid approvals and your `dictation.toggle` key binding.
@@ -42,9 +44,9 @@ This release targets only DeepSeek Harness Desktop `0.4.0-rc.1` on **Windows x64
 | Click again, press `Ctrl+M`, or press `Enter` in the input box | The microphone closes. X-ASR finishes the last words, then the model refines the text at most once. After two seconds of refinement, choose **Use transcript** to ignore any later result |
 | Press `Esc` before the draft is final | Remove only text the plugin can safely identify from this round and restore the original selection where possible. Manual edits stop automatic updates |
 
-If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` once in the draft to restore this round's full transcript. Recovery ends when you edit, send, change conversations, start another round, or revise with the separately installed Clarify Together plugin. In version 0.4.2, switching conversations or hiding the page stops dictation. Text already shown stays in the original conversation.
+If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` once in the draft to restore this round's full transcript. Recovery ends when you edit, send, change conversations, start another round, or revise with the separately installed Clarify Together plugin.
 
-### Background dictation (coming in a future release)
+### Background dictation
 
 Once you start dictation in conversation A, the microphone will stay on when you switch apps, minimize the window, or open conversation B. **All dictated text goes to A’s draft. Nothing is sent as a chat message automatically.** If you want recording to end before you leave, click **Stop** first. Switching models or changing cleanup settings in B does not stop A’s recording or redirect this round to B’s model or another model. If A’s original primary model or the approved cleanup recipient can no longer be verified, only the on-device transcript is kept. Cleanup still uses the recipient approved when A started.
 
