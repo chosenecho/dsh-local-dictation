@@ -11,16 +11,71 @@ const slots = [], locales = [], shortcuts = [], modules = []
 const capture = new EventTarget(), bubble = new EventTarget()
 const phase = opts => opts === true || opts?.capture ? capture : bubble
 let Button
+globalThis.Node ??= {DOCUMENT_POSITION_FOLLOWING: 4}
+globalThis.Range = class { setStart(node, offset) { this.a = offset } setEnd(node, offset) { this.b = offset } }
+globalThis.Highlight = class extends Array {}
+const localStorageData = new Map()
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: key => localStorageData.has(key) ? localStorageData.get(key) : null,
+    setItem: (key, value) => localStorageData.set(key, String(value)),
+    removeItem: key => localStorageData.delete(key),
+  },
+})
+Object.defineProperty(globalThis, 'navigator', {
+  configurable: true,
+  value: {
+    mediaDevices: {getUserMedia: async () => { throw Error('getUserMedia not configured') }},
+    clipboard: {writeText: async () => {}},
+  },
+})
+let captureTracks = []
+globalThis.AudioContext = class {
+  audioWorklet = {addModule: async () => {}}
+  destination = {}
+  async close() {} async resume() {}
+  createMediaStreamSource() { return {connect: target => target, disconnect() {}} }
+}
+globalThis.AudioWorkletNode = class {
+  constructor() {
+    this.port = {
+      onmessage: null, close() {},
+      postMessage: message => {
+        if (message === 'flush') queueMicrotask(() => this.port.onmessage?.({data: null}))
+      },
+    }
+  }
+  connect(target) { return target }
+  disconnect() {}
+}
+URL.createObjectURL ??= () => 'blob:test'
+URL.revokeObjectURL ??= () => {}
+let currentSelection = null
 globalThis.location = new URL('http://127.0.0.1/')
 globalThis.window = {
   __ModuleLoader__: {load: spec => modules.push(spec)},
   addEventListener: (type, fn, opts) => phase(opts).addEventListener(type, fn, opts),
   removeEventListener: (type, fn, opts) => phase(opts).removeEventListener(type, fn, opts),
+  Highlight: globalThis.Highlight,
+  getSelection: () => currentSelection,
 }
 globalThis.document = Object.assign(new EventTarget(), {
-  querySelectorAll: () => [], createElement: () => ({dataset: {}, remove() {}}),
+  activeElement: null, body: {},
+  querySelectorAll: () => [], createElement: () => ({dataset: {}, textContent: '', remove() {}}),
   head: {append() {}, appendChild() {}},
 })
+let remoteListen = () => { throw Error('remote listen not configured') }
+let sessionStore = {
+  subagentAddress: sessionId => sessionId,
+  retain() { throw Error('sessions not configured') },
+}
+let directoryStore = {
+  directoryFor: () => ({
+    store: {getSnapshot: () => ({status: 'ready'}), subscribe: () => () => {}},
+    load: async () => {},
+  }),
+}
 const ctx = {
   effect: f => f(), on() {}, inject: (_, f) => f(ctx),
   slots: {
@@ -33,16 +88,66 @@ const ctx = {
   },
   locale: {register: (id, dict) => locales.push({id, dict}), bind: () => key => key},
   shortcuts: {register: s => shortcuts.push(s)},
-  remote: {$mount: async () => () => {}},
+  remote: {
+    $mount: async () => () => {},
+    dictation: {listen: (sessionId, ticket, signal) => remoteListen(sessionId, ticket, signal)},
+  },
+  sessions: {
+    subagentAddress: sessionId => sessionStore.subagentAddress(sessionId),
+    retain: (sessionId, options) => sessionStore.retain(sessionId, options),
+  },
+  modelDirectories: {directoryFor: sessionId => directoryStore.directoryFor(sessionId)},
 }
 await installed('./client')
 assert.deepEqual(modules.map(m => m.id), [pkg.name])
 const effects = []
+let activeHooks = null
+function createHooks() {
+  const slots = []
+  let index = 0, pending = []
+  return {
+    begin() { index = 0; pending = [] },
+    useRef(initial) {
+      const i = index++
+      if (!(i in slots)) slots[i] = {current: initial}
+      return slots[i]
+    },
+    useState(initial) {
+      const i = index++
+      if (!(i in slots)) slots[i] = {value: typeof initial === 'function' ? initial() : initial}
+      const slot = slots[i]
+      return [slot.value, next => { slot.value = typeof next === 'function' ? next(slot.value) : next }]
+    },
+    useLayoutEffect(fn, deps) { pending.push({i: index++, fn, deps}) },
+    end() {
+      for (const {i, fn, deps} of pending) {
+        const previous = slots[i]
+        if (previous?.deps && deps && previous.deps.length === deps.length &&
+            deps.every((dep, k) => Object.is(dep, previous.deps[k]))) continue
+        previous?.cleanup?.()
+        slots[i] = {deps, cleanup: fn()}
+      }
+    },
+    unmount() {
+      for (const slot of slots) {
+        if (typeof slot?.cleanup === 'function') {
+          try { slot.cleanup() } catch {}
+          slot.cleanup = null
+        }
+      }
+    },
+  }
+}
 const react = {
   createElement: (type, props, ...children) => ({type, props: {...props, children}}),
-  createPortal: element => element, useRef: current => ({current}),
-  useState: initial => [initial, () => {}], useSyncExternalStore: (_, read) => read(),
-  useLayoutEffect: effect => effects.push(effect),
+  createPortal: element => element,
+  useRef: initial => activeHooks ? activeHooks.useRef(initial) : {current: initial},
+  useState: initial => activeHooks ? activeHooks.useState(initial) : [initial, () => {}],
+  useSyncExternalStore: (_, read) => read(),
+  useLayoutEffect: (effect, deps) => {
+    if (activeHooks) activeHooks.useLayoutEffect(effect, deps)
+    else effects.push(effect)
+  },
 }
 const client = modules[0].factory(name => {
   assert.ok(['react', 'react-dom'].includes(name), name)
@@ -62,12 +167,11 @@ assert.ok(host.default.inject.includes('typert') && host.default.inject.includes
 assert.equal(typeof host.default.prototype.listen, 'function')
 
 // Exercise the listeners registered by the installed activity and its portal.
-globalThis.MutationObserver = globalThis.ResizeObserver = class {observe() {} disconnect() {}}
+globalThis.MutationObserver = globalThis.ResizeObserver = class {observe() {} disconnect() {} takeRecords() { return [] }}
 globalThis.CSS = {highlights: new Map()}
-window.Highlight = class {}
+window.Highlight = globalThis.Highlight
 globalThis.innerWidth = 1000
 ctx.shortcuts.catalog = {getSnapshot: () => []}
-ctx.modelDirectories = {directoryFor: () => ({store: {getSnapshot: () => ({status: 'ready'})}})}
 const editor = Object.assign(new EventTarget(), {
   isContentEditable: true, isConnected: true, childNodes: [], closest: () => null,
   contains: el => el === editor,
@@ -78,12 +182,16 @@ const card = {
 }
 const action = {contains: () => false, closest: () => null}
 const search = {type: 'text', tagName: 'INPUT', closest: s => s.includes('input') ? search : null}
+let setupSubmitCalls = 0
 function activity() {
   document.activeElement = editor
   const view = Button({
     t: key => key, sessionId: 'test', locked: false,
     useInput: read => read({phase: 'plain', draftRev: 0, attachmentIds: []}),
-    inputActions: {captureInsertion: () => ({start: 0, end: 0, draftRev: 0})},
+    inputActions: {
+      captureInsertion: () => ({start: 0, end: 0, draftRev: 0}),
+      submit: () => { setupSubmitCalls++ },
+    },
   })
   view.props.anchor.current = {
     closest: sel => sel === '.ds-voice' ? action : card,
@@ -150,6 +258,7 @@ test('V1 search clears before a separate draft Escape cancels startup', t => {
   assert.equal(pending.aborted, false)
   assert.ok(escape(editor))
   assert.ok(pending.aborted)
+  assert.equal(setupSubmitCalls, 0)
 })
 
 test('V1 visible candidates handle Escape, hidden candidates do not block undo', t => {
@@ -164,6 +273,7 @@ test('V1 visible candidates handle Escape, hidden candidates do not block undo',
   visible = false
   assert.ok(escape(editor))
   assert.ok(pending.aborted)
+  assert.equal(setupSubmitCalls, 0)
 })
 
 test('V2 search leaves the download panel open until its own Escape', t => {
@@ -188,4 +298,763 @@ test('V2 search leaves the download panel open until its own Escape', t => {
   assert.equal(dismissed, 0)
   assert.ok(escape(el))
   assert.equal(dismissed, 1)
+  assert.equal(setupSubmitCalls, 0)
+})
+
+// --- Dictation lifecycle with a scripted Host stream ---
+
+const tick = () => new Promise(resolve => setImmediate(resolve))
+async function settle() { await tick(); await tick() }
+async function until(predicate, label = 'condition') {
+  for (let i = 0; i < 400; i++) {
+    if (await predicate()) return
+    await new Promise(resolve => setTimeout(resolve, 5))
+  }
+  throw Error('Timed out waiting for ' + label)
+}
+function keyEvent(type, {key, target, repeat = false}) {
+  const e = Object.assign(new Event(type, {bubbles: true, cancelable: true}), {
+    key, code: key, repeat, isComposing: false,
+    keyCode: key === 'Escape' ? 27 : key === 'Enter' ? 13 : 0,
+  })
+  Object.defineProperty(e, 'target', {value: target})
+  return e
+}
+function createSessionFixture(id, {initial = '左旧右', start = initial.length, end = start, attachments = []} = {}) {
+  const node = {nodeType: 3, data: initial, get length() { return this.data.length }}
+  const editor = Object.assign(new EventTarget(), {
+    isContentEditable: true, isConnected: true, childNodes: [node], focusCalls: 0,
+    contains: el => el === editor || el === node,
+    closest: () => null,
+    focus() { editor.focusCalls++; document.activeElement = editor },
+  })
+  let rev = 0
+  let span = {start, end}
+  const writes = []
+  const sends = {user: 0, blocked: 0, plugin: 0}
+  const actions = {
+    captureInsertion: () => ({...span, draftRev: rev}),
+    insertText(text, {start: from, end: to, draftRev}) {
+      assert.equal(draftRev, rev)
+      assert.ok(Number.isSafeInteger(from) && Number.isSafeInteger(to) && from >= 0 && to <= node.length && from <= to)
+      writes.push({text, start: from, end: to})
+      node.data = node.data.slice(0, from) + text + node.data.slice(to)
+      rev++
+      return true
+    },
+    // inputActions.submit() is the host's programmatic send path.
+    submit() { sends.plugin++ },
+  }
+  const sendAttrs = new Map()
+  const sendButton = Object.assign(new EventTarget(), {
+    contains: el => el === sendButton,
+    setAttribute: (key, value) => sendAttrs.set(key, value),
+    removeAttribute: key => sendAttrs.delete(key),
+    getAttribute: key => sendAttrs.get(key) ?? null,
+    hasAttribute: key => sendAttrs.has(key),
+    closest: sel => sel.includes('button') ? sendButton : null,
+  })
+  // Programmatic clicks or dispatched clicks count as plugin-initiated sends.
+  const dispatchSend = sendButton.dispatchEvent.bind(sendButton)
+  sendButton.click = () => { sends.plugin++ }
+  sendButton.dispatchEvent = (...args) => { sends.plugin++; return dispatchSend(...args) }
+  const card = {
+    contains: el => el === editor || el === sendButton || el === card,
+    querySelector: sel => sel.includes('contenteditable') ? editor : null,
+    querySelectorAll: sel => sel.includes('button[aria-busy]') ? [sendButton] : [],
+    getBoundingClientRect: () => ({top: 200, bottom: 300, left: 0, right: 300, width: 300, height: 100}),
+  }
+  const action = {
+    contains: el => el === action,
+    closest: () => null,
+    compareDocumentPosition: () => globalThis.Node.DOCUMENT_POSITION_FOLLOWING,
+  }
+  const anchor = {
+    closest: sel => sel === '.ds-voice' ? action : sel === '[data-composer-card]' ? card : null,
+    contains: el => el === editor || el === sendButton,
+    getBoundingClientRect: () => ({right: 300, top: 200}),
+  }
+  const cursor = {
+    isCollapsed: true, anchorNode: node, anchorOffset: 0, sets: [],
+    setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset) {
+      cursor.sets.push([anchorNode, anchorOffset, focusNode, focusOffset])
+      cursor.isCollapsed = anchorNode === focusNode && anchorOffset === focusOffset
+    },
+  }
+  const fixture = {
+    id, node, editor, actions, card, action, anchor, sendButton, sendAttrs, sends, cursor, writes,
+    attachments, phase: 'plain', locked: false, unmounted: false, view: null,
+    activate() { document.activeElement = editor; currentSelection = cursor; return fixture },
+    clickSend() {
+      const event = new Event('click', {bubbles: true, cancelable: true})
+      Object.defineProperty(event, 'target', {value: sendButton})
+      capture.dispatchEvent(event)
+      const sent = !event.cancelBubble && !event.defaultPrevented
+      if (sent) sends.user++
+      else sends.blocked++
+      return {event, sent}
+    },
+    enterSend() {
+      const event = keyEvent('keydown', {key: 'Enter', target: editor})
+      capture.dispatchEvent(event)
+      const sent = !event.cancelBubble && !event.defaultPrevented
+      if (sent) sends.user++
+      else sends.blocked++
+      return {event, sent}
+    },
+    rev: () => rev,
+    setArc(startAt, endAt) { span = {start: startAt, end: endAt} },
+    externalEdit(text) { rev++; if (text !== undefined) node.data = text },
+    props() {
+      return {
+        t: key => key, sessionId: id, locked: fixture.locked, onActiveChange: () => {},
+        useInput: read => read({phase: fixture.phase, draftRev: rev, attachmentIds: fixture.attachments}),
+        inputActions: actions,
+      }
+    },
+  }
+  return fixture
+}
+function createHooksInstance(mount) {
+  const hooks = createHooks()
+  const instance = {
+    hooks, fixture: mount, view: null, unmounted: false,
+    render() {
+      const previous = activeHooks
+      activeHooks = hooks
+      hooks.begin()
+      let view
+      try {
+        view = Button(mount.props())
+      } finally {
+        activeHooks = previous
+      }
+      mount.view = view
+      view.props.anchor.current = mount.anchor
+      activeHooks = hooks
+      try { hooks.end() } finally { activeHooks = previous }
+      return view
+    },
+    unmount() {
+      if (instance.unmounted) return
+      hooks.unmount()
+      instance.unmounted = true
+      mount.unmounted = true
+      mount.anchor.current = null
+    },
+  }
+  instance.render()
+  return instance
+}
+function mountSession(fixture) {
+  return createHooksInstance(fixture)
+}
+function setupDictation(t, {route = null, approvals = []} = {}) {
+  globalThis.CSS.highlights.clear()
+  captureTracks = []
+  for (const key of [...localStorageData.keys()]) localStorageData.delete(key)
+  if (route) localStorageData.set('dsh-local-dictation:editing:v1:' + JSON.stringify([route.provider, route.model]), '1')
+  for (const key of approvals) localStorageData.set(key, '1')
+  const state = {streams: [], retained: new Map(), holds: 0, modelStores: new Map(), tickets: 0, retainCalls: []}
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (url, options = {}) => {
+    assert.equal(url, '/dictation/local')
+    if (options.signal?.aborted) throw options.signal.reason ?? Error('aborted')
+    return {status: 200, ok: true, headers: {get: () => null}, text: async () => 'ticket-' + (++state.tickets)}
+  }
+  Object.defineProperty(globalThis.navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      getUserMedia: async () => {
+        const track = {
+          readyState: 'live', stops: 0,
+          stop() { track.stops++; track.readyState = 'ended' },
+        }
+        captureTracks.push(track)
+        return {getTracks: () => [track], getAudioTracks: () => [track]}
+      },
+    },
+  })
+  sessionStore = {
+    subagentAddress: sessionId => sessionId,
+    retain(sessionId, options) {
+      let record = state.retained.get(sessionId)
+      if (!record) {
+        record = {holds: 0, listeners: new Set(), removed: false}
+        state.retained.set(sessionId, record)
+      }
+      record.holds++
+      state.holds++
+      state.retainCalls.push({sessionId, options})
+      const session = {
+        subscribe(fn) { record.listeners.add(fn); return () => record.listeners.delete(fn) },
+        getSnapshot: () => ({removed: record.removed}),
+      }
+      let released = false
+      return {
+        binding: {session},
+        release() {
+          if (released) return
+          released = true
+          record.holds--
+          state.holds--
+        },
+      }
+    },
+  }
+  directoryStore = {
+    directoryFor(sessionId) {
+      let record = state.modelStores.get(sessionId)
+      if (!record) {
+        const listeners = new Set()
+        let snapshot = route
+          ? {status: 'ready', routable: true, pending: false, current: {provider: route.provider, model: route.model}}
+          : {status: 'ready', routable: false, pending: false, current: null}
+        record = {
+          setSnapshot(next) {
+            snapshot = next
+            for (const fn of [...listeners]) fn()
+          },
+          api: {
+            store: {
+              getSnapshot: () => snapshot,
+              subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+            },
+            load: async () => {},
+          },
+        }
+        state.modelStores.set(sessionId, record)
+      }
+      return record.api
+    },
+  }
+  remoteListen = (sessionId, ticket, signal) => {
+    const queue = [], waiters = []
+    let ended = false
+    const stream = {
+      sessionId, ticket, frames: [],
+      get ended() { return ended },
+      send(frame) {
+        if (ended) throw Error('stream disposed')
+        stream.frames.push(frame)
+      },
+      dispose() {
+        if (ended) return
+        ended = true
+        while (waiters.length) waiters.shift()({done: true})
+      },
+      emit(event) {
+        if (ended) throw Error('stream disposed')
+        if (waiters.length) waiters.shift()({value: event, done: false})
+        else queue.push(event)
+      },
+      [Symbol.asyncIterator]() {
+        return {
+          next() {
+            if (queue.length) return Promise.resolve({value: queue.shift(), done: false})
+            if (ended) return Promise.resolve({done: true})
+            return new Promise(resolve => waiters.push(resolve))
+          },
+          return() { stream.dispose(); return Promise.resolve({done: true}) },
+        }
+      },
+    }
+    signal.addEventListener('abort', () => stream.dispose(), {once: true})
+    state.streams.push(stream)
+    return stream
+  }
+  t.after(() => {
+    capture.dispatchEvent(new Event('pagehide'))
+    globalThis.fetch = originalFetch
+  })
+  return state
+}
+async function emit(stream, event) {
+  stream.emit(event)
+  await settle()
+}
+async function beginDictation(state, fixture, instance) {
+  fixture.activate()
+  const previous = state.streams.filter(stream => stream.sessionId === fixture.id).length
+  const sessionStreams = () => state.streams.filter(stream => stream.sessionId === fixture.id)
+  const running = instance.render().props.toggle()
+  running.catch(() => {})
+  await until(() => sessionStreams().slice(previous).some(stream => !stream.ended), 'stream for ' + fixture.id)
+  const stream = sessionStreams().slice(previous).filter(stream => !stream.ended).at(-1)
+  await emit(stream, {type: 'ready', protocol: 5, window: 10})
+  await until(() => instance.render().props.status === 'listening', 'listening in ' + fixture.id)
+  return {stream, running}
+}
+async function stopFrom(view) {
+  await view.props.toggle()
+  await settle()
+}
+
+test('后台听写按启动会话归属：其他会话只显示停止并停止原轮，结果只回填原会话', async t => {
+  const state = setupDictation(t)
+  const A = createSessionFixture('A')
+  const B = createSessionFixture('B', {initial: '乙草稿'})
+  const a = mountSession(A)
+  const {stream} = await beginDictation(state, A, a)
+  await emit(stream, {type: 'partial', segment: 0, rev: 1, text: '第一段'})
+  assert.equal(A.node.data, '左旧右第一段')
+  assert.equal(B.node.data, '乙草稿')
+  assert.equal(state.streams.length, 1)
+
+  B.activate()
+  const b = mountSession(B)
+  let viewB = b.render()
+  assert.equal(viewB.props.background, true)
+  assert.equal(viewB.props.status, 'listening')
+  assert.equal(A.sendAttrs.has('data-dictation-blocked'), true)
+  assert.equal(B.sendAttrs.has('data-dictation-blocked'), false)
+  const blockedClick = A.clickSend()
+  assert.equal(blockedClick.sent, false)
+  assert.equal(blockedClick.event.defaultPrevented, true)
+  assert.deepEqual(A.sends, {user: 0, blocked: 1, plugin: 0})
+  const freeClick = B.clickSend()
+  assert.equal(freeClick.sent, true)
+  assert.equal(freeClick.event.defaultPrevented, false)
+  const enterB = B.enterSend()
+  assert.equal(enterB.sent, true)
+  assert.equal(enterB.event.defaultPrevented, false)
+  assert.deepEqual(B.sends, {user: 2, blocked: 0, plugin: 0})
+  assert.deepEqual(A.sends, {user: 0, blocked: 1, plugin: 0})
+
+  await stopFrom(viewB)
+  await until(() => stream.frames.some(frame => 'stoppingAt' in frame), 'stoppingAt from B')
+  await until(() => stream.frames.some(frame => frame.audioEnd === true), 'audioEnd after stop')
+  assert.deepEqual(stream.frames.filter(frame => 'stoppingAt' in frame).length, 1)
+  assert.equal(state.streams.length, 1)
+  assert.equal(captureTracks.length, 1)
+  assert.ok(captureTracks[0].stops >= 1)
+  assert.equal(captureTracks[0].readyState, 'ended')
+  assert.equal(A.node.data, '左旧右第一段')
+  assert.equal(B.node.data, '乙草稿')
+
+  await emit(stream, {type: 'commit', rev: 2, text: '第一段', reason: 'local'})
+  await until(() => stream.ended, 'stream finished')
+  viewB = b.render()
+  const viewA = a.render()
+  assert.equal(A.node.data, '左旧右第一段')
+  assert.equal(A.writes.length, 1)
+  assert.equal(B.node.data, '乙草稿')
+  assert.equal(B.writes.length, 0)
+  assert.equal(B.sendAttrs.has('data-dictation-blocked'), false)
+  assert.equal(A.sendAttrs.has('data-dictation-blocked'), false)
+  assert.equal(viewA.props.status, 'idle')
+  assert.equal(viewB.props.status, 'idle')
+  assert.ok(!viewB.props.background)
+  assert.equal(viewA.props.restore, null)
+  assert.equal(viewA.props.copy, null)
+  assert.equal(state.holds, 0)
+  assert.equal(A.editor.focusCalls, 0)
+  assert.equal(document.activeElement, B.editor)
+  assert.deepEqual(A.sends, {user: 0, blocked: 1, plugin: 0})
+  const clickAfter = A.clickSend()
+  assert.equal(clickAfter.sent, true)
+  assert.equal(clickAfter.event.defaultPrevented, false)
+  assert.deepEqual(A.sends, {user: 1, blocked: 1, plugin: 0})
+  assert.deepEqual(B.sends, {user: 2, blocked: 0, plugin: 0})
+  a.unmount()
+  b.unmount()
+  await settle()
+})
+
+test('后台返回原会话：手改、同文新版本、替换附件、锁定或 sending 阶段都拒绝回填，只在原会话取回复制', async t => {
+  const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
+  const raw = '改口含尾字'
+  for (const [index, conflict] of ['handEdit', 'sameTextNewRevision', 'attachmentReplaced', 'locked', 'sendingPhase'].entries()) {
+    const suffix = String(index)
+    const A = createSessionFixture('A' + suffix)
+    const B = createSessionFixture('B' + suffix, {initial: '乙草稿'})
+    const a1 = mountSession(A)
+    const {stream} = await beginDictation(state, A, a1)
+    const startFrame = stream.frames.find(frame => 'provider' in frame)
+    assert.deepEqual({provider: startFrame.provider, model: startFrame.model}, {provider: 'p', model: 'm'})
+    a1.unmount()
+    await emit(stream, {type: 'partial', segment: 0, rev: 1, text: '改口'})
+    await emit(stream, {type: 'partial', segment: 1, rev: 2, text: '含尾字'})
+    assert.equal(A.node.data, '左旧右')
+    assert.equal(A.writes.length, 0)
+    assert.equal(CSS.highlights.size, 0)
+
+    B.activate()
+    const b = mountSession(B)
+    assert.equal(b.render().props.background, true)
+    await stopFrom(b.render())
+    await until(() => stream.frames.some(frame => 'stoppingAt' in frame), 'stoppingAt')
+    await emit(stream, {type: 'polishing', raw})
+    await emit(stream, {type: 'commit', rev: 3, text: '整理稿', reason: 'polished'})
+    await until(() => stream.ended, 'stream ended')
+    assert.equal(A.node.data, '左旧右')
+    assert.equal(state.holds, 1)
+
+    if (conflict === 'handEdit') A.externalEdit('左手改右')
+    else if (conflict === 'sameTextNewRevision') A.externalEdit()
+    else if (conflict === 'attachmentReplaced') A.attachments = ['fixture-attachment']
+    else if (conflict === 'locked') A.locked = true
+    else A.phase = 'sending'
+
+    assert.equal(document.activeElement, B.editor)
+    assert.equal(A.editor.focusCalls, 0)
+    const a2 = mountSession(A)
+    await settle()
+    await until(() => typeof a2.render().props.copy === 'function', 'copy action')
+    const viewA = a2.render()
+    assert.equal(A.node.data, conflict === 'handEdit' ? '左手改右' : '左旧右')
+    assert.equal(A.writes.length, 0)
+    assert.equal(viewA.props.restore, null)
+    assert.equal(viewA.props.error, 'error.draftChanged')
+    assert.equal(state.holds, 0)
+    assert.equal(b.render().props.copy, null)
+    assert.equal(document.activeElement, B.editor)
+    assert.equal(A.editor.focusCalls, 0)
+
+    let copied = null
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {writeText: async text => { copied = text }},
+    })
+    await viewA.props.copy()
+    await settle()
+    assert.equal(copied, raw)
+    const copiedView = a2.render()
+    assert.equal(copiedView.props.copy, null)
+    assert.equal(copiedView.props.error, 'notice.copied')
+    assert.equal(A.node.data, conflict === 'handEdit' ? '左手改右' : '左旧右')
+    assert.equal(B.node.data, '乙草稿')
+    assert.equal(document.activeElement, B.editor)
+    assert.equal(A.editor.focusCalls, 0)
+    assert.deepEqual(A.sends, {user: 0, blocked: 0, plugin: 0})
+    assert.deepEqual(B.sends, {user: 0, blocked: 0, plugin: 0})
+    a2.unmount()
+    b.unmount()
+    await settle()
+    capture.dispatchEvent(new Event('pagehide'))
+    await settle()
+  }
+})
+
+test('后台返回原会话：同版本只回填一次，恢复原文与空录恢复原选区', async t => {
+  const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
+  const A = createSessionFixture('A', {initial: '左旧右', start: 1, end: 2})
+  const a1 = mountSession(A)
+  const {stream} = await beginDictation(state, A, a1)
+  const startFrame = stream.frames.find(frame => 'provider' in frame)
+  assert.deepEqual({provider: startFrame.provider, model: startFrame.model}, {provider: 'p', model: 'm'})
+  await emit(stream, {type: 'partial', segment: 0, rev: 1, text: '改口'})
+  assert.equal(A.node.data, '左改口右')
+  assert.deepEqual(A.writes.map(write => [write.text, write.start, write.end]), [['改口', 1, 2]])
+  a1.unmount()
+  await emit(stream, {type: 'partial', segment: 1, rev: 2, text: '含尾字'})
+  assert.equal(A.node.data, '左改口右')
+
+  const B = createSessionFixture('B', {initial: '乙草稿'})
+  B.activate()
+  const b = mountSession(B)
+  assert.equal(b.render().props.background, true)
+  await stopFrom(b.render())
+  await until(() => stream.frames.some(frame => 'stoppingAt' in frame), 'stoppingAt')
+  await until(() => stream.frames.some(frame => frame.audioEnd === true), 'audioEnd')
+  await emit(stream, {type: 'polishing', raw: '改口含尾字'})
+  await emit(stream, {type: 'commit', rev: 3, text: '整理稿', reason: 'polished'})
+  await until(() => stream.ended, 'stream ended')
+  assert.equal(A.node.data, '左改口右')
+  assert.equal(state.holds, 1)
+
+  assert.equal(document.activeElement, B.editor)
+  assert.equal(A.editor.focusCalls, 0)
+  const a2 = mountSession(A)
+  await settle()
+  await until(() => typeof a2.render().props.restore === 'function', 'restore action')
+  const viewA = a2.render()
+  assert.equal(document.activeElement, B.editor)
+  assert.equal(A.editor.focusCalls, 0)
+  assert.equal(A.node.data, '左整理稿右')
+  assert.deepEqual(A.writes.map(write => [write.text, write.start, write.end]),
+    [['改口', 1, 2], ['整理稿', 1, 3]])
+  viewA.props.restore()
+  assert.equal(A.node.data, '左改口含尾字右')
+  assert.deepEqual(A.writes.map(write => [write.text, write.start, write.end]),
+    [['改口', 1, 2], ['整理稿', 1, 3], ['改口含尾字', 1, 4]])
+  assert.equal(a2.render().props.restore, null)
+  assert.equal(state.holds, 0)
+  assert.equal(B.node.data, '乙草稿')
+  assert.equal(A.editor.focusCalls, 1)
+  assert.equal(document.activeElement, A.editor)
+
+  A.setArc(1, 2)
+  const second = await beginDictation(state, A, a2)
+  a2.unmount()
+  await stopFrom(b.render())
+  await until(() => second.stream.frames.some(frame => 'stoppingAt' in frame), 'second stoppingAt')
+  await until(() => second.stream.frames.some(frame => frame.audioEnd === true), 'second audioEnd')
+  await emit(second.stream, {type: 'done'})
+  await until(() => second.stream.ended, 'empty stream ended')
+  assert.equal(A.node.data, '左改口含尾字右')
+  assert.equal(A.writes.length, 3)
+  assert.equal(state.holds, 1)
+  document.activeElement = A.editor
+  currentSelection = A.cursor
+  const a3 = mountSession(A)
+  await settle()
+  await until(() => a3.render().props.error === 'notice.noSpeech', 'empty notice')
+  assert.equal(A.node.data, '左改口含尾字右')
+  assert.equal(A.writes.length, 3)
+  assert.deepEqual(A.cursor.sets.at(-1), [A.node, 1, A.node, 2])
+  assert.equal(A.editor.focusCalls, 1)
+  assert.equal(state.holds, 0)
+  assert.deepEqual(A.sends, {user: 0, blocked: 0, plugin: 0})
+  assert.deepEqual(B.sends, {user: 0, blocked: 0, plugin: 0})
+  a3.unmount()
+  b.unmount()
+  await settle()
+})
+
+test('同会话连续冲突只保留最近一次转写供复制，复制成功或页面退出后清除', async t => {
+  const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
+  const A = createSessionFixture('A')
+  const B = createSessionFixture('B', {initial: '乙草稿'})
+  B.activate()
+  const b = mountSession(B)
+  const clipboardCalls = []
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {writeText: async text => { clipboardCalls.push(text) }},
+  })
+  let instance = mountSession(A)
+  const raws = ['第一次转写', '第二次转写', '第三次转写']
+  const polished = ['整理一', '整理二', '整理三']
+  async function conflictRound(index) {
+    const raw = raws[index]
+    const {stream} = await beginDictation(state, A, instance)
+    const startFrame = stream.frames.find(frame => 'provider' in frame)
+    assert.deepEqual({provider: startFrame.provider, model: startFrame.model}, {provider: 'p', model: 'm'})
+    instance.unmount()
+    await emit(stream, {type: 'partial', segment: 0, rev: 1, text: raw})
+    await stopFrom(b.render())
+    await until(() => stream.frames.some(frame => 'stoppingAt' in frame), 'stoppingAt ' + index)
+    await until(() => stream.frames.some(frame => frame.audioEnd === true), 'audioEnd ' + index)
+    await emit(stream, {type: 'polishing', raw})
+    await emit(stream, {type: 'commit', rev: 2, text: polished[index], reason: 'polished'})
+    await until(() => stream.ended, 'stream ended ' + index)
+    A.attachments = [...A.attachments, raw]
+    const next = mountSession(A)
+    await settle()
+    await until(() => typeof next.render().props.copy === 'function', 'copy action ' + index)
+    assert.equal(A.node.data, '左旧右')
+    assert.equal(A.writes.length, 0)
+    assert.equal(A.editor.focusCalls, 0)
+    assert.equal(state.holds, 0)
+    assert.deepEqual(A.sends, {user: 0, blocked: 0, plugin: 0})
+    return next
+  }
+
+  instance = await conflictRound(0)
+  let view = instance.render()
+  assert.equal(view.props.restore, null)
+  assert.equal(view.props.error, 'error.draftChanged')
+  assert.equal(b.render().props.copy, null)
+  assert.equal(clipboardCalls.length, 0)
+
+  instance = await conflictRound(1)
+  view = instance.render()
+  assert.equal(view.props.restore, null)
+  assert.equal(view.props.error, 'error.draftChanged')
+  await view.props.copy()
+  await settle()
+  assert.deepEqual(clipboardCalls, ['第二次转写'])
+  view = instance.render()
+  assert.equal(view.props.copy, null)
+  assert.equal(view.props.error, 'notice.copied')
+  assert.equal(A.editor.focusCalls, 0)
+
+  instance = await conflictRound(2)
+  view = instance.render()
+  assert.equal(typeof view.props.copy, 'function')
+  assert.equal(clipboardCalls.length, 1)
+  capture.dispatchEvent(new Event('pagehide'))
+  await settle()
+  view = instance.render()
+  assert.equal(view.props.copy, null)
+  assert.equal(clipboardCalls.length, 1)
+  assert.equal(A.node.data, '左旧右')
+  assert.deepEqual(B.sends, {user: 0, blocked: 0, plugin: 0})
+  instance.unmount()
+  b.unmount()
+  await settle()
+})
+
+test('原会话手改立即停止写入且不被迟到结果覆盖，Esc 撤回本轮并恢复原选区', async t => {
+  const state = setupDictation(t)
+  const A = createSessionFixture('A', {initial: '左旧右', start: 1, end: 2})
+  const a = mountSession(A)
+  const first = await beginDictation(state, A, a)
+  await emit(first.stream, {type: 'partial', segment: 0, rev: 1, text: '改口'})
+  assert.equal(A.node.data, '左改口右')
+  assert.equal(CSS.highlights.size, 1)
+  const writesBefore = A.writes.length
+  A.editor.dispatchEvent(new Event('beforeinput'))
+  await settle()
+  assert.equal(first.stream.ended, true)
+  assert.equal(CSS.highlights.size, 0)
+  assert.equal(state.holds, 0)
+  assert.equal(A.sendAttrs.has('data-dictation-blocked'), false)
+  A.externalEdit('左改口右已手改')
+  assert.equal(A.node.data, '左改口右已手改')
+  const viewA = a.render()
+  assert.equal(viewA.props.restore, null)
+  assert.equal(viewA.props.status, 'idle')
+  assert.equal(A.writes.length, writesBefore)
+  assert.deepEqual(A.sends, {user: 0, blocked: 0, plugin: 0})
+  a.unmount()
+  await settle()
+
+  const B = createSessionFixture('B', {initial: '左旧右', start: 1, end: 2})
+  const b = mountSession(B)
+  const second = await beginDictation(state, B, b)
+  await emit(second.stream, {type: 'partial', segment: 0, rev: 1, text: '改口'})
+  assert.equal(B.node.data, '左改口右')
+  assert.equal(escape(B.editor), true)
+  await settle()
+  await until(() => second.stream.ended, 'cancelled stream ended')
+  assert.equal(B.node.data, '左旧右')
+  assert.deepEqual(B.writes.map(write => [write.text, write.start, write.end]),
+    [['改口', 1, 2], ['旧', 1, 3]])
+  assert.deepEqual(B.cursor.sets.at(-1), [B.node, 1, B.node, 2])
+  assert.equal(CSS.highlights.size, 0)
+  assert.equal(state.holds, 0)
+  assert.equal(B.sendAttrs.has('data-dictation-blocked'), false)
+  const viewB = b.render()
+  assert.equal(viewB.props.restore, null)
+  assert.equal(viewB.props.status, 'idle')
+  assert.equal(document.activeElement, B.editor)
+  assert.equal(B.editor.focusCalls, 0)
+  assert.deepEqual(B.sends, {user: 0, blocked: 0, plugin: 0})
+  b.unmount()
+  await settle()
+})
+
+test('发送保护只拦截原会话：Enter 停止，按住跨定稿不穿透，其他键松开不清保护', async t => {
+  const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
+  const A = createSessionFixture('A')
+  const a = mountSession(A)
+  const {stream} = await beginDictation(state, A, a)
+  const startFrame = stream.frames.find(frame => 'provider' in frame)
+  assert.deepEqual({provider: startFrame.provider, model: startFrame.model}, {provider: 'p', model: 'm'})
+  await emit(stream, {type: 'partial', segment: 0, rev: 1, text: '改口'})
+  assert.equal(A.node.data, '左旧右改口')
+  assert.equal(A.sendAttrs.has('data-dictation-blocked'), true)
+  const blockedClick = A.clickSend()
+  assert.equal(blockedClick.sent, false)
+  assert.equal(blockedClick.event.defaultPrevented, true)
+  assert.deepEqual(A.sends, {user: 0, blocked: 1, plugin: 0})
+
+  const enter = A.enterSend()
+  assert.equal(enter.sent, false)
+  assert.equal(enter.event.defaultPrevented, true)
+  assert.deepEqual(A.sends, {user: 0, blocked: 2, plugin: 0})
+  await until(() => stream.frames.some(frame => 'stoppingAt' in frame), 'stoppingAt')
+  await until(() => stream.frames.some(frame => frame.audioEnd === true), 'audioEnd')
+  const repeatWhileDraining = keyEvent('keydown', {key: 'Enter', target: A.editor, repeat: true})
+  capture.dispatchEvent(repeatWhileDraining)
+  assert.equal(repeatWhileDraining.defaultPrevented, true)
+
+  await emit(stream, {type: 'polishing', raw: '改口含尾字'})
+  await emit(stream, {type: 'commit', rev: 2, text: '整理稿', reason: 'polished'})
+  await until(() => stream.ended, 'stream ended')
+  assert.equal(A.node.data, '左旧右整理稿')
+  assert.equal(A.sendAttrs.has('data-dictation-blocked'), false)
+  assert.deepEqual(A.sends, {user: 0, blocked: 2, plugin: 0})
+  const freeClick = A.clickSend()
+  assert.equal(freeClick.sent, true)
+  assert.equal(freeClick.event.defaultPrevented, false)
+  assert.deepEqual(A.sends, {user: 1, blocked: 2, plugin: 0})
+
+  const repeatAfterFinal = keyEvent('keydown', {key: 'Enter', target: A.editor, repeat: true})
+  capture.dispatchEvent(repeatAfterFinal)
+  assert.equal(repeatAfterFinal.defaultPrevented, true)
+  const shiftUp = keyEvent('keyup', {key: 'Shift', target: A.editor})
+  capture.dispatchEvent(shiftUp)
+  const repeatAfterShift = keyEvent('keydown', {key: 'Enter', target: A.editor, repeat: true})
+  capture.dispatchEvent(repeatAfterShift)
+  assert.equal(repeatAfterShift.defaultPrevented, true)
+  const enterUp = keyEvent('keyup', {key: 'Enter', target: A.editor})
+  capture.dispatchEvent(enterUp)
+  const repeatReleased = keyEvent('keydown', {key: 'Enter', target: A.editor, repeat: true})
+  capture.dispatchEvent(repeatReleased)
+  assert.equal(repeatReleased.defaultPrevented, false)
+  assert.equal(A.writes.length, 2)
+  assert.deepEqual(A.sends, {user: 1, blocked: 2, plugin: 0})
+  a.unmount()
+  await settle()
+})
+
+test('整理路由固定在启动会话与模型：目录加载不误停，其他会话换模型不影响，原会话确认换模型则结束', async t => {
+  const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
+  const A = createSessionFixture('A')
+  const a = mountSession(A)
+  const {stream} = await beginDictation(state, A, a)
+  const startFrame = stream.frames.find(frame => 'provider' in frame)
+  assert.deepEqual({provider: startFrame.provider, model: startFrame.model}, {provider: 'p', model: 'm'})
+  assert.ok(startFrame.context.startsWith('左旧右｜'))
+  await emit(stream, {type: 'partial', segment: 0, rev: 1, text: '保留'})
+  assert.equal(A.node.data, '左旧右保留')
+  const original = state.modelStores.get('A')
+  directoryStore.directoryFor('B')
+  const other = state.modelStores.get('B')
+  await settle()
+  original.setSnapshot({status: 'loading', routable: false, pending: false, current: null})
+  other.setSnapshot({status: 'ready', routable: true, pending: false, current: {provider: 'q', model: 'other'}})
+  await settle()
+  assert.equal(stream.ended, false)
+  assert.equal(a.render().props.status, 'listening')
+  assert.ok(!stream.frames.some(frame => frame.useOriginal))
+  original.setSnapshot({status: 'ready', routable: true, pending: false, current: {provider: 'p', model: 'm2'}})
+  await settle()
+  await until(() => stream.ended, 'model change ended stream')
+  assert.equal(A.node.data, '左旧右保留')
+  assert.equal(CSS.highlights.size, 0)
+  assert.equal(A.sendAttrs.has('data-dictation-blocked'), false)
+  assert.equal(state.holds, 0)
+  const viewA = a.render()
+  assert.equal(viewA.props.error, 'error.modelChanged')
+  assert.equal(viewA.props.restore, null)
+  assert.equal(viewA.props.status, 'idle')
+  assert.ok(!stream.frames.some(frame => frame.useOriginal))
+  assert.deepEqual(A.sends, {user: 0, blocked: 0, plugin: 0})
+  a.unmount()
+  await settle()
+})
+
+test('删除原会话或页面退出释放录音、草稿观察与保留引用，已收到的文字留下', async t => {
+  for (const mode of ['sessionRemoved', 'pagehide']) {
+    const state = setupDictation(t)
+    const A = createSessionFixture('A')
+    const a = mountSession(A)
+    const {stream} = await beginDictation(state, A, a)
+    await emit(stream, {type: 'partial', segment: 0, rev: 1, text: '保留'})
+    assert.equal(A.node.data, '左旧右保留')
+    assert.equal(CSS.highlights.size, 1)
+    assert.equal(state.holds, 1)
+    if (mode === 'sessionRemoved') {
+      const record = state.retained.get(A.id)
+      record.removed = true
+      for (const fn of [...record.listeners]) fn()
+    } else {
+      capture.dispatchEvent(new Event('pagehide'))
+    }
+    await settle()
+    assert.equal(stream.ended, true)
+    assert.equal(state.holds, 0)
+    assert.equal(CSS.highlights.size, 0)
+    assert.equal(A.sendAttrs.has('data-dictation-blocked'), false)
+    assert.equal(A.node.data, '左旧右保留')
+    assert.equal(captureTracks[0].readyState, 'ended')
+    assert.equal(a.render().props.status, 'idle')
+    assert.deepEqual(A.sends, {user: 0, blocked: 0, plugin: 0})
+    a.unmount()
+    await settle()
+  }
 })

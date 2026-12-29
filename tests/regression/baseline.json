@@ -5,14 +5,17 @@
     "tests/audio-sender.test.mjs": [
       "cancel discards queued audio and ignores late ack",
       "persistent overload terminates exactly once and never skips frames silently",
-      "short stall followed by stop preserves ordered audio including short tail"
+      "short stall followed by stop preserves ordered audio including short tail",
+      "window and acknowledgement bounds fail loud instead of skipping or reordering frames"
     ],
     "tests/dictation.test.mjs": [
       "Esc 只撤回听写范围并恢复原选区，手改后拒绝写入",
       "V3 按钮上撤回不抢焦点，键盘回到同一草稿只恢复一次原选区",
       "V3 点击、新选区、移动光标、版本或范围变化、切会话均放弃旧选区",
+      "原选区只在首批有效文字到达时替换一次，空光标插入不清除相邻文字",
       "取消麦克风权限等待后，迟到的音轨立即停止",
       "后台修订按片段合并，重新挂载只替换一次，之后仍可撤回",
+      "后台取消后返回只恢复原选区一次，迟到结果与空录不写草稿",
       "后台收尾超时、断麦保留已收到的文字，空录不替换选区",
       "快速定稿后按钮与 Ctrl+Z 各自只恢复一次，保留尾字、引用和前后文字",
       "收尾超时保留可见文字，整理超时保留完整原文，旧流无法再写",
@@ -38,21 +41,22 @@
       "an interruption keeps the original reason when visible text survives",
       "仅转写不进入整理，空录恢复选区",
       "原文已选，忽略重复点击、迟到响应及结束事件",
+      "回退保留已有原文并提示，不把原文当作可恢复整理稿",
       "整理已定稿，迟到点击与 Esc 都无效",
       "整理时中断使用完整原文，Esc 与手动接管分别撤回和保留"
     ]
   },
   "testSources": {
-    "tests/audio-sender.test.mjs": "84c7e286ca80fd69fc96560027170a4ab4d46811c00ea089c701d292530e56c2",
-    "tests/dictation.test.mjs": "1fdc914c2c2e3847f79de8fc5f283b800493018f69d578ce46779d782509325e",
-    "tests/locales.test.mjs": "c259a9a3d81f87bdeb5289818210bc9486dac722974bf791bd0499d6b520fc06",
+    "tests/audio-sender.test.mjs": "3cdcdc6f4289437c4280b03439408692834e6fe96998ef9251476fccde558067",
+    "tests/dictation.test.mjs": "3f3ecf61ffc2e5d95931d05e7a9f065dbdfd9118fbccedf37a1a9bf22e9ece08",
+    "tests/locales.test.mjs": "d5f228452d755925935dcc47f0223496e590ae0e0ef7efecc08965149e7cb3a9",
     "tests/model-migration.test.mjs": "47a34e525f6b53237a6b8f1fcc1fc82fc423e9c2d31b2c4e01ea2af1ad268774",
     "tests/regression/checks.py": "bb259881850f85c39fd8afa4d68449d0447fe2d2643502c3dc4f0ce3424c1347",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
-    "tests/regression/entry.mjs": "8c4157e8c3c469d7cb1a3636d1a60351bca1d84b0a8336bc0483aacb42d6204d",
+    "tests/regression/entry.mjs": "6edbb7aa1180c89272bcec59b1e6575059f85bcd4da5bee11c6f0b66df63e8cc",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
     "tests/regression/run.py": "83bdd6dd115e8bcae2e46dd5e0ef6c6c3e0da4be7c23740f9eac43598d7649d8",
     "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f",
-    "tests/session.test.mjs": "5015aec6a4569402c4f089e16395685a63cb40745cbacbcc1a8f7cb2e6b49d72"
+    "tests/session.test.mjs": "8d349586dd15d3057829f099a716db42c12902308544930c246c1abaced03fb2"
   }
 }
