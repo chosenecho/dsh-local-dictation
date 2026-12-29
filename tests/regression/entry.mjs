@@ -8,6 +8,7 @@ import {pathToFileURL} from 'node:url'
 const pkg = JSON.parse(readFileSync('package.json'))
 const installed = name => import(pathToFileURL(resolve(pkg.exports[name])).href)
 const slots = [], locales = [], shortcuts = [], modules = []
+const remoteEvents = new Map()
 const capture = new EventTarget(), bubble = new EventTarget()
 const phase = opts => opts === true || opts?.capture ? capture : bubble
 let Button
@@ -17,6 +18,7 @@ globalThis.Highlight = class extends Array {}
 const localStorageData = new Map()
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
+  writable: true,
   value: {
     getItem: key => localStorageData.has(key) ? localStorageData.get(key) : null,
     setItem: (key, value) => localStorageData.set(key, String(value)),
@@ -65,17 +67,6 @@ globalThis.document = Object.assign(new EventTarget(), {
   querySelectorAll: () => [], createElement: () => ({dataset: {}, textContent: '', remove() {}}),
   head: {append() {}, appendChild() {}},
 })
-let remoteListen = () => { throw Error('remote listen not configured') }
-let sessionStore = {
-  subagentAddress: sessionId => sessionId,
-  retain() { throw Error('sessions not configured') },
-}
-let directoryStore = {
-  directoryFor: () => ({
-    store: {getSnapshot: () => ({status: 'ready'}), subscribe: () => () => {}},
-    load: async () => {},
-  }),
-}
 const ctx = {
   effect: f => f(), on() {}, inject: (_, f) => f(ctx),
   slots: {
@@ -90,13 +81,13 @@ const ctx = {
   shortcuts: {register: s => shortcuts.push(s)},
   remote: {
     $mount: async () => () => {},
-    dictation: {listen: (sessionId, ticket, signal) => remoteListen(sessionId, ticket, signal)},
+    $on(event, listener) {
+      const listeners = remoteEvents.get(event) ?? new Set()
+      listeners.add(listener)
+      remoteEvents.set(event, listeners)
+      return () => listeners.delete(listener)
+    },
   },
-  sessions: {
-    subagentAddress: sessionId => sessionStore.subagentAddress(sessionId),
-    retain: (sessionId, options) => sessionStore.retain(sessionId, options),
-  },
-  modelDirectories: {directoryFor: sessionId => directoryStore.directoryFor(sessionId)},
 }
 await installed('./client')
 assert.deepEqual(modules.map(m => m.id), [pkg.name])
@@ -155,6 +146,7 @@ const client = modules[0].factory(name => {
 })
 await client.apply(ctx)
 assert.deepEqual(locales.map(x => x.id), [pkg.name])
+assert.equal(remoteEvents.get('api-session/removed')?.size, 1)
 assert.deepEqual(Object.keys(locales[0].dict).sort(), 'de en es fr ja pt ru zh'.split(' '))
 assert.deepEqual(slots.map(s => [s.name, s.locale]), [['conversation.input.activity', pkg.name]])
 const host = await installed('.')
@@ -172,6 +164,14 @@ globalThis.CSS = {highlights: new Map()}
 window.Highlight = globalThis.Highlight
 globalThis.innerWidth = 1000
 ctx.shortcuts.catalog = {getSnapshot: () => []}
+ctx.modelDirectories = {directoryFor: () => ({store: {subscribe: () => () => {}, getSnapshot: () => ({status: 'ready'})}})}
+let readProjection = () => ({next: null})
+const fakeSession = {
+  getSnapshot: () => ({removed: false}), subscribe: () => () => {},
+  projections: {faceOf: key => key === 'modelSelection' ? {getSnapshot: () => readProjection()} : {getSnapshot: () => undefined}},
+}
+const fakeBinding = {session: fakeSession}
+ctx.sessions = {retain: () => ({binding: fakeBinding, release() {}}), binding: () => fakeBinding, subagentAddress: () => undefined}
 const editor = Object.assign(new EventTarget(), {
   isContentEditable: true, isConnected: true, childNodes: [], closest: () => null,
   contains: el => el === editor,
@@ -185,7 +185,7 @@ const search = {type: 'text', tagName: 'INPUT', closest: s => s.includes('input'
 let setupSubmitCalls = 0
 function activity() {
   document.activeElement = editor
-  const view = Button({
+  let view = Button({
     t: key => key, sessionId: 'test', locked: false,
     useInput: read => read({phase: 'plain', draftRev: 0, attachmentIds: []}),
     inputActions: {
@@ -193,6 +193,7 @@ function activity() {
       submit: () => { setupSubmitCalls++ },
     },
   })
+  while (typeof view.type === 'function' && !('anchor' in view.props)) view = view.type(view.props)
   view.props.anchor.current = {
     closest: sel => sel === '.ds-voice' ? action : card,
     getBoundingClientRect: () => ({right: 300}),
@@ -417,6 +418,10 @@ function createSessionFixture(id, {initial = '左旧右', start = initial.length
 }
 function createHooksInstance(mount) {
   const hooks = createHooks()
+  const children = []
+  function trim(depth) {
+    while (children.length > depth) children.pop().hooks.unmount()
+  }
   const instance = {
     hooks, fixture: mount, view: null, unmounted: false,
     render() {
@@ -426,18 +431,33 @@ function createHooksInstance(mount) {
       let view
       try {
         view = Button(mount.props())
+        let depth = 0
+        while (typeof view.type === 'function' && !('anchor' in view.props)) {
+          if (children[depth]?.type !== view.type) {
+            trim(depth)
+            children.push({type: view.type, hooks: createHooks()})
+          }
+          activeHooks = children[depth++].hooks
+          activeHooks.begin()
+          view = view.type(view.props)
+        }
+        trim(depth)
       } finally {
         activeHooks = previous
       }
       mount.view = view
       view.props.anchor.current = mount.anchor
       activeHooks = hooks
-      try { hooks.end() } finally { activeHooks = previous }
+      try {
+        for (const child of [...children].reverse()) child.hooks.end()
+        hooks.end()
+      } finally { activeHooks = previous }
       return view
     },
     unmount() {
       if (instance.unmounted) return
       hooks.unmount()
+      trim(0)
       instance.unmounted = true
       mount.unmounted = true
       mount.anchor.current = null
@@ -449,6 +469,9 @@ function createHooksInstance(mount) {
 function mountSession(fixture) {
   return createHooksInstance(fixture)
 }
+// Several scenarios can share a test. Each cleanup restores the original host.
+const initialHost = {sessions: ctx.sessions, directories: ctx.modelDirectories,
+  dictation: ctx.remote.dictation, fetch: globalThis.fetch, devices: navigator.mediaDevices}
 function setupDictation(t, {route = null, approvals = []} = {}) {
   globalThis.CSS.highlights.clear()
   captureTracks = []
@@ -456,9 +479,8 @@ function setupDictation(t, {route = null, approvals = []} = {}) {
   if (route) localStorageData.set('dsh-local-dictation:editing:v1:' + JSON.stringify([route.provider, route.model]), '1')
   for (const key of approvals) localStorageData.set(key, '1')
   const state = {streams: [], retained: new Map(), holds: 0, modelStores: new Map(), tickets: 0, retainCalls: []}
-  const originalFetch = globalThis.fetch
   globalThis.fetch = async (url, options = {}) => {
-    assert.equal(url, '/dictation/local')
+    assert.equal(url, '/dictation/local?sessionId=' + encodeURIComponent(state.startingSession))
     if (options.signal?.aborted) throw options.signal.reason ?? Error('aborted')
     return {status: 200, ok: true, headers: {get: () => null}, text: async () => 'ticket-' + (++state.tickets)}
   }
@@ -475,7 +497,14 @@ function setupDictation(t, {route = null, approvals = []} = {}) {
       },
     },
   })
-  sessionStore = {
+  const selections = new Map()
+  state.route = route
+  state.primary = {provider: 'chat', model: 'primary'}
+  ctx.sessions = {
+    binding: id => ({session: {projections: {faceOf: key => {
+      assert.equal(key, 'modelSelection')
+      return {getSnapshot: () => ({next: selections.get(id) ?? null})}
+    }}}}),
     subagentAddress: sessionId => sessionId,
     retain(sessionId, options) {
       let record = state.retained.get(sessionId)
@@ -502,7 +531,7 @@ function setupDictation(t, {route = null, approvals = []} = {}) {
       }
     },
   }
-  directoryStore = {
+  ctx.modelDirectories = {
     directoryFor(sessionId) {
       let record = state.modelStores.get(sessionId)
       if (!record) {
@@ -511,6 +540,10 @@ function setupDictation(t, {route = null, approvals = []} = {}) {
           ? {status: 'ready', routable: true, pending: false, current: {provider: route.provider, model: route.model}}
           : {status: 'ready', routable: false, pending: false, current: null}
         record = {
+          select(next) {
+            selections.set(sessionId, next)
+            this.setSnapshot({...snapshot, current: next})
+          },
           setSnapshot(next) {
             snapshot = next
             for (const fn of [...listeners]) fn()
@@ -528,7 +561,7 @@ function setupDictation(t, {route = null, approvals = []} = {}) {
       return record.api
     },
   }
-  remoteListen = (sessionId, ticket, signal) => {
+  ctx.remote.dictation = {listen(sessionId, ticket, signal) {
     const queue = [], waiters = []
     let ended = false
     const stream = {
@@ -562,10 +595,14 @@ function setupDictation(t, {route = null, approvals = []} = {}) {
     signal.addEventListener('abort', () => stream.dispose(), {once: true})
     state.streams.push(stream)
     return stream
-  }
+  }}
   t.after(() => {
     capture.dispatchEvent(new Event('pagehide'))
-    globalThis.fetch = originalFetch
+    globalThis.fetch = initialHost.fetch
+    ctx.sessions = initialHost.sessions
+    ctx.modelDirectories = initialHost.directories
+    ctx.remote.dictation = initialHost.dictation
+    Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: initialHost.devices})
   })
   return state
 }
@@ -575,13 +612,14 @@ async function emit(stream, event) {
 }
 async function beginDictation(state, fixture, instance) {
   fixture.activate()
+  state.startingSession = fixture.id
   const previous = state.streams.filter(stream => stream.sessionId === fixture.id).length
   const sessionStreams = () => state.streams.filter(stream => stream.sessionId === fixture.id)
   const running = instance.render().props.toggle()
   running.catch(() => {})
   await until(() => sessionStreams().slice(previous).some(stream => !stream.ended), 'stream for ' + fixture.id)
   const stream = sessionStreams().slice(previous).filter(stream => !stream.ended).at(-1)
-  await emit(stream, {type: 'ready', protocol: 5, window: 10})
+  await emit(stream, {type: 'ready', protocol: 6, primary: state.primary, route: state.route, window: 10})
   await until(() => instance.render().props.status === 'listening', 'listening in ' + fixture.id)
   return {stream, running}
 }
@@ -1002,16 +1040,19 @@ test('整理路由固定在启动会话与模型：目录加载不误停，其�
   await emit(stream, {type: 'partial', segment: 0, rev: 1, text: '保留'})
   assert.equal(A.node.data, '左旧右保留')
   const original = state.modelStores.get('A')
-  directoryStore.directoryFor('B')
+  ctx.modelDirectories.directoryFor('B')
   const other = state.modelStores.get('B')
   await settle()
   original.setSnapshot({status: 'loading', routable: false, pending: false, current: null})
-  other.setSnapshot({status: 'ready', routable: true, pending: false, current: {provider: 'q', model: 'other'}})
+  other.select({provider: 'q', model: 'other'})
   await settle()
   assert.equal(stream.ended, false)
   assert.equal(a.render().props.status, 'listening')
   assert.ok(!stream.frames.some(frame => frame.useOriginal))
   original.setSnapshot({status: 'ready', routable: true, pending: false, current: {provider: 'p', model: 'm2'}})
+  await settle()
+  assert.equal(stream.ended, false, 'global default drift is not an explicit selection')
+  original.select({provider: 'p', model: 'm2'})
   await settle()
   await until(() => stream.ended, 'model change ended stream')
   assert.equal(A.node.data, '左旧右保留')
@@ -1057,4 +1098,108 @@ test('删除原会话或页面退出释放录音、草稿观察与保留引用�
     a.unmount()
     await settle()
   }
+})
+
+// Keep the installed button's state across renders, without mounting a browser.
+function renderButton(t) {
+  const state = []
+  let cursor = 0
+  t.mock.method(react, 'useState', initial => {
+    const index = cursor++
+    if (!(index in state)) state[index] = initial
+    return [state[index], value => { state[index] = value }]
+  })
+  return () => { cursor = 0; return activity().props }
+}
+
+for (const outcome of ['cancel', 'failed', 'done']) {
+  test(`First download and cleanup authorization: ${outcome}`, async t => {
+    const render = renderButton(t)
+    const route = {provider: 'test-provider', model: '整理 B'}
+    const calls = [], saved = new Map()
+    globalThis.localStorage = {getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v)}
+    t.after(() => { delete globalThis.localStorage })
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+      const action = options.headers['X-Dictation-Model']
+      calls.push(action)
+      if (action === 'download') return new Response(JSON.stringify({[outcome]: true}) + '\n')
+      assert.equal(url, '/dictation/local?sessionId=test')
+      return new Response('615000000', {status: 428, headers: {
+        'X-Dictation-Route': encodeURIComponent(JSON.stringify(route)),
+      }})
+    })
+    await render().toggle()
+    const view = render()
+    assert.equal(view.setup.kind, 'install')
+    assert.equal(view.setup.mb, 615)
+    assert.equal(view.setup.model, 'test-provider / 整理 B')
+    assert.equal(saved.size, 0)
+    if (outcome === 'cancel') view.dismiss()
+    else await view.confirm()
+    assert.deepEqual(calls, outcome === 'cancel' ? ['check'] : ['check', 'download'])
+    assert.deepEqual([...saved], outcome === 'done' ? [['dsh-local-dictation:editing:v1:["test-provider","整理 B"]','1']] : [])
+    assert.equal(render().setup, null)
+  })
+}
+
+test('Changing provider during confirmation requires new consent before capture or context', async t => {
+  const render = renderButton(t), saved = new Map(), sent = []
+  const primary = {provider: 'chat', model: 'A'}
+  const providers = ['one', 'two']
+  globalThis.localStorage = {getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v)}
+  t.after(() => { delete globalThis.localStorage; delete ctx.remote.dictation })
+  t.mock.method(globalThis, 'fetch', async () => new Response('ticket'))
+  t.mock.method(ctx.modelDirectories, 'directoryFor', () => ({store: {
+    subscribe: () => () => {}, getSnapshot: () => ({status: 'ready', routable: true, current: primary}),
+  }}))
+  ctx.remote.dictation = {listen: () => ({
+    send: frame => sent.push(frame),
+    async *[Symbol.asyncIterator]() {
+      yield {type: 'ready', protocol: 6, primary, route: {provider: providers.shift(), model: 'B'}}
+    },
+  })}
+  await render().toggle()
+  assert.equal(render().setup.model, 'one / B')
+  await render().confirm()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(render().setup.model, 'two / B')
+  render().dismiss()
+  assert.deepEqual([...saved.keys()], ['dsh-local-dictation:editing:v1:["one","B"]'])
+  assert.deepEqual(sent, [])
+})
+
+test('Changing effort or failing to switch keeps B, confirmed main change interrupts', async t => {
+  const render = renderButton(t), sent = [], aborted = []
+  const primary = {provider: 'chat', model: 'A'}, route = {provider: 'helper', model: 'B'}
+  const changed = {...primary, model: 'C'}
+  let notify, view = {status: 'ready', current: primary, routable: true}
+  readProjection = () => ({next: view.current})
+  globalThis.localStorage = {getItem: () => '1'}
+  t.after(() => { delete globalThis.localStorage; delete ctx.remote.dictation })
+  t.mock.method(globalThis, 'fetch', async () => new Response('ticket'))
+  t.mock.method(ctx.modelDirectories, 'directoryFor', () => ({store: {
+    subscribe: callback => { notify = callback; return () => {} }, getSnapshot: () => view,
+  }}))
+  ctx.remote.dictation = {listen: (_, ticket, signal) => ({
+    send(frame) {
+      sent.push(frame)
+      if (sent.length !== 1) return
+      const effort = {...primary, reasoningEffort: 'high'}
+      for (const update of [
+        {status: 'selecting', pending: effort}, {status: 'ready', current: effort, pending: null},
+        {status: 'selecting', pending: changed}, {status: 'error', pending: null},
+        {status: 'ready', current: changed},
+      ]) {
+        view = {...view, ...update}
+        notify()
+        aborted.push(signal.aborted)
+      }
+    },
+    async *[Symbol.asyncIterator]() { yield {type: 'ready', protocol: 6, primary, route, window: 50} },
+  })}
+  await render().toggle()
+  assert.deepEqual(aborted, [false, false, false, false, true])
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].model, 'B')
+  assert.equal(render().error, 'error.modelChanged')
 })

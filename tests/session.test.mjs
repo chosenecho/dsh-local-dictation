@@ -81,3 +81,11 @@ test('回退保留已有原文并提示，不把原文当作可恢复整理稿',
   r.accept(reply)
   assert.equal(events.length,4)
 })
+
+test('进入整理时记录单调时钟起点，供返回原会话继续计算使用原文等待',t=>{
+ const {r,events}=recording(t)
+ const before=performance.now()
+ r.accept(polishing)
+ assert.ok(r.polishingAt>=before&&r.polishingAt<=performance.now())
+ assert.deepEqual(events,['polishing'])
+})

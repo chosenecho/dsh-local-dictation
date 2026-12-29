@@ -5,11 +5,12 @@ function codec(name,schema){
   return {mode:'strict',typeSymbol:id+'#'+name,create:()=>schema}
 }
 // Both ends run on this device. Budget starts at the user's stop action.
-export const protocol=5
+export const protocol=6
 export const stopBudget=15000
 export const writeReserve=3000
 const arg=codec('sessionId',z.string().min(1).max(256))
 const token=codec('ticket',z.string().uuid())
+const route=z.object({provider:z.string().min(1).max(256),model:z.string().min(1).max(256)})
 export const remote=createTypertRemoteInfo({package:id,methods:{
   'dictation/listen':{
     service:'localDictation',mode:'stream',invocation:{kind:'direct'},
@@ -19,10 +20,10 @@ export const remote=createTypertRemoteInfo({package:id,methods:{
       z.object({stoppingAt:z.number().int().positive()}),
       z.object({audioEnd:z.literal(true)}),
       z.object({useOriginal:z.literal(true)}),
-      z.object({routeAvailable:z.boolean()}),
       z.object({provider:z.string().max(256),model:z.string().max(256),context:z.string().max(800)}),z.object({seq:z.number().int().positive(),pcm:z.string().min(4).max(428)})]) )},
     result:codec('event',z.discriminatedUnion('type',[
-      z.object({type:z.literal('ready'),protocol:z.number(),window:z.number()}),
+      z.object({type:z.literal('ready'),protocol:z.number(),window:z.number(),route:route.optional(),primary:route.optional()}),
+      z.object({type:z.literal('unavailable')}),
       z.object({type:z.literal('ack'),seq:z.number()}),
       z.object({type:z.literal('partial'),segment:z.number(),rev:z.number(),text:z.string()}),
       // One commit covers the entire recording, never an individual ASR segment.

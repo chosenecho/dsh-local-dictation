@@ -8,15 +8,30 @@
       "short stall followed by stop preserves ordered audio including short tail",
       "window and acknowledgement bounds fail loud instead of skipping or reordering frames"
     ],
+    "tests/cleanup.test.mjs": [
+      "an unsupported reasoning effort rejects before dispatch",
+      "auxiliary route mismatch or unsupported result never overwrites the transcript",
+      "bound cleanup recipient: absent at start",
+      "bound cleanup recipient: model unlisted",
+      "bound cleanup recipient: other provider changed",
+      "bound cleanup recipient: removed during stream",
+      "bound cleanup recipient: removed then restored",
+      "bound cleanup recipient: unlisted without event",
+      "cleanup rejects a mismatched Host-resolved route and keeps the original transcript",
+      "cleanup uses the bound auxiliary route and configure while checking the original primary",
+      "primary conversation switch aborts cleanup and never dispatches text"
+    ],
     "tests/dictation.test.mjs": [
       "Esc 只撤回听写范围并恢复原选区，手改后拒绝写入",
       "V3 按钮上撤回不抢焦点，键盘回到同一草稿只恢复一次原选区",
       "V3 点击、新选区、移动光标、版本或范围变化、切会话均放弃旧选区",
+      "删除会话清理已释放引用的复制转写，并终止录音与待回填状态",
       "原选区只在首批有效文字到达时替换一次，空光标插入不清除相邻文字",
       "取消麦克风权限等待后，迟到的音轨立即停止",
       "后台修订按片段合并，重新挂载只替换一次，之后仍可撤回",
       "后台取消后返回只恢复原选区一次，迟到结果与空录不写草稿",
       "后台收尾超时、断麦保留已收到的文字，空录不替换选区",
+      "并排会话中 Esc 只处理本输入卡，不误消费另一会话的按钮与编辑器",
       "快速定稿后按钮与 Ctrl+Z 各自只恢复一次，保留尾字、引用和前后文字",
       "收尾超时保留可见文字，整理超时保留完整原文，旧流无法再写",
       "无改动和回退不提供恢复，跨引用与跨行选区开麦前拒绝",
@@ -24,7 +39,9 @@
       "活动区统一报告忙碌状态，窄窗恢复释放普通命令，使用原文从整理起算",
       "澄清后恢复同文、发送、切会话、锁定和失去范围均不能复用旧恢复",
       "草稿版本、身份或内容不符时禁止回填，仍可取回原转写",
-      "首字前离开，后台定稿和恢复原文都只改原选区一次"
+      "首字前离开再返回时仍在录音，仅在返回后按原选区写入最新修订",
+      "首字前离开，后台定稿和恢复原文都只改原选区一次",
+      "首批或修订拒写时最新修订仍可供复制，写入长度只随成功写回更新"
     ],
     "tests/locales.test.mjs": [
       "every DSH locale has the same messages and placeholders",
@@ -43,20 +60,22 @@
       "原文已选，忽略重复点击、迟到响应及结束事件",
       "回退保留已有原文并提示，不把原文当作可恢复整理稿",
       "整理已定稿，迟到点击与 Esc 都无效",
-      "整理时中断使用完整原文，Esc 与手动接管分别撤回和保留"
+      "整理时中断使用完整原文，Esc 与手动接管分别撤回和保留",
+      "进入整理时记录单调时钟起点，供返回原会话继续计算使用原文等待"
     ]
   },
   "testSources": {
     "tests/audio-sender.test.mjs": "3cdcdc6f4289437c4280b03439408692834e6fe96998ef9251476fccde558067",
-    "tests/dictation.test.mjs": "3f3ecf61ffc2e5d95931d05e7a9f065dbdfd9118fbccedf37a1a9bf22e9ece08",
+    "tests/cleanup.test.mjs": "afbc15f3be01b0d31330cce45b0226b775ab635497914f3653f36799f7ecdcef",
+    "tests/dictation.test.mjs": "af987efc09bb5132ad3c379919c1ee99a40302598b007cfdaaa827cee6f1c9b8",
     "tests/locales.test.mjs": "d5f228452d755925935dcc47f0223496e590ae0e0ef7efecc08965149e7cb3a9",
     "tests/model-migration.test.mjs": "47a34e525f6b53237a6b8f1fcc1fc82fc423e9c2d31b2c4e01ea2af1ad268774",
-    "tests/regression/checks.py": "bb259881850f85c39fd8afa4d68449d0447fe2d2643502c3dc4f0ce3424c1347",
+    "tests/regression/checks.py": "49f6e4a39e46cb98c1f81e4e212f8f67d2c8d5a0ee627a6fe13519780b9330db",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
-    "tests/regression/entry.mjs": "6edbb7aa1180c89272bcec59b1e6575059f85bcd4da5bee11c6f0b66df63e8cc",
+    "tests/regression/entry.mjs": "5f0858f8ea2d6c14350bfecbf774cf09b674eef31e4b8e60f3367f14cd6e130f",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
     "tests/regression/run.py": "83bdd6dd115e8bcae2e46dd5e0ef6c6c3e0da4be7c23740f9eac43598d7649d8",
     "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f",
-    "tests/session.test.mjs": "8d349586dd15d3057829f099a716db42c12902308544930c246c1abaced03fb2"
+    "tests/session.test.mjs": "bbc8672016df9e3827470d9717e6eb04f19e6a863f3d9353e13e19d3e6a2bfbf"
   }
 }

@@ -5,6 +5,7 @@ import {makeDraft,undoTranscript} from '../client/draft.ts'
 import {Session} from '../client/session.mjs'
 import {approvalKey,approved,remember} from '../client/approval.mjs'
 import {capture} from '../client/capture.ts'
+import {forgetSession} from '../client/background.mjs'
 
 function stub(t,name,value){
  const old=Object.getOwnPropertyDescriptor(globalThis,name)
@@ -243,12 +244,14 @@ test('活动区统一报告忙碌状态，窄窗恢复释放普通命令，使�
  }
  const module={}
  runInNewContext(code,{module,require:()=>react,
+  performance,
   ResizeObserver:class{constructor(fn){this.observe=()=>fn([{contentRect:{width:440}}])}},
   setTimeout(fn,ms){timeout={fn,at:now+ms};return timeout},
   clearTimeout(id){if(id===timeout)timeout=null}
  })
  const anchor={current:{closest(){return {}}}}
  const onActiveChange=v=>expanded=v
+ let lastView
  function renderView(status,restore=null,extra={}){
   cursor=0
   if(timeout&&now>=timeout.at){timeout.fn();timeout=null}
@@ -256,6 +259,7 @@ test('活动区统一报告忙碌状态，窄窗恢复释放普通命令，使�
  }
  function render(status,restore=null,extra={}){
   const view=renderView(status,restore,extra)
+  lastView=view
   assert.equal(view.props['aria-busy'],!extra.background&&['starting','listening','draining','polishing'].includes(status))
   return view.children.filter(c=>c?.type==='button').map(c=>c.children[0])
  }
@@ -274,6 +278,26 @@ test('活动区统一报告忙碌状态，窄窗恢复释放普通命令，使�
  assert.ok(render('idle',()=>{}).includes('action.restore'))
  assert.equal(expanded,false)
  render('download')
+ assert.ok(expanded)
+  const background={background:true,restore:()=>{},copy:()=>{},original:()=>{}}
+  const bgButtons=render('listening',null,background)
+  assert.ok(bgButtons.includes('action.copy')&&bgButtons.includes('action.restore'))
+  assert.equal(expanded,false)
+ assert.equal(lastView.props['aria-busy'],false)
+ const mic=lastView.children.find(c=>c?.props?.id==='dictation')
+ assert.equal(mic.props['aria-label'],'action.background')
+ assert.equal(mic.props['disabled'],false)
+ assert.equal(mic.props['data-state'],'listening')
+ assert.ok(!lastView.children.some(c=>c?.props?.className==='ds-stage'))
+ const started=performance.now()-5000
+ render('polishing',null,{...background,polishingAt:started})
+ render('polishing',null,{...background,polishingAt:started})
+ now++
+ assert.ok(!render('polishing',null,{...background,polishingAt:started}).includes('action.original'))
+ assert.equal(expanded,false)
+ assert.equal(lastView.props['aria-busy'],false)
+ const idle=render('idle',()=>{}, {copy:()=>{}})
+ assert.ok(idle.includes('action.copy')&&idle.includes('action.restore'))
  const bg=renderView('listening',null,{background:true,shortcut:'Ctrl+M'})
  assert.equal(bg.props['aria-busy'],false)
  assert.equal(bg.children.find(c=>c?.type==='button'&&c.props.id==='dictation').props['aria-label'],'action.background')
@@ -347,6 +371,7 @@ test('首字前离开，后台定稿和恢复原文都只改原选区一次',t=>
  r.accept({type:'polishing',raw})
  r.accept({type:'commit',rev:2,text:'整理稿',reason:'polished'})
  assert.equal(node.data,'左旧右')
+ assert.equal(draft.transcript,raw)
  const restore=attach()
  assert.equal(node.data,'左整理稿右')
  assert.deepEqual(writes,[[2,3]])
@@ -355,9 +380,30 @@ test('首字前离开，后台定稿和恢复原文都只改原选区一次',t=>
  assert.equal(node.data,'左'+raw+'右')
  assert.ok(!restore.restore())
 })
+test('首字前离开再返回时仍在录音，仅在返回后按原选区写入最新修订',t=>{
+ const {draft,r,attach,partial,node,writes}=background(t)
+ draft.detach()
+ assert.equal(writes.length,0)
+ const restored=attach()
+ assert.equal(restored,undefined)
+ assert.equal(node.data,'左旧右')
+ assert.equal(CSS.highlights.size,0)
+ partial(0,'改口😀含',1)
+ assert.equal(node.data,'左改口😀含右')
+ assert.deepEqual(writes,[[2,3]])
+ assert.equal(CSS.highlights.size,1)
+ partial(1,'尾字',2)
+ assert.equal(node.data,'左'+raw+'右')
+ assert.deepEqual(writes.at(-1),[7,7])
+ draft.detach()
+ attach()
+ assert.equal(writes.length,2)
+ r.finish()
+ assert.equal(CSS.highlights.size,0)
+})
 test('后台收尾超时、断麦保留已收到的文字，空录不替换选区',async t=>{
   for(const mode of ['timeout','device','empty']){
-   const {draft,r,attach,partial,node,releases,selection}=background(t)
+   const {draft,r,attach,partial,node,releases,selection,writes}=background(t)
    draft.detach()
    if(mode!=='empty')partial(0,raw,1)
    if(mode==='timeout'){
@@ -368,16 +414,58 @@ test('后台收尾超时、断麦保留已收到的文字，空录不替换选�
     expire()
    }else if(mode==='device')r.interrupt('error.micDisconnected')
    else{r.stopRecording(15000);r.accept({type:'done'})}
+  assert.equal(draft.transcript,mode==='empty'?'':raw)
    partial(0,'过期',3)
    attach()
    await Promise.resolve()
    assert.equal(node.data,mode==='empty'?'左旧右':'左'+raw+'右')
+  assert.equal(writes.length,mode==='empty'?0:1)
    const expectedNotice=mode==='empty'?'notice.noSpeech'
     :{key:'notice.kept',reason:mode==='timeout'?'error.finishTimeout':'error.micDisconnected'}
    assert.deepEqual(releases.at(-1).message,expectedNotice)
    if(mode==='empty')assert.deepEqual(selection.at(-1),[node,1,node,2])
    else assert.equal(selection.length,0)
   }
+})
+test('首批或修订拒写时最新修订仍可供复制，写入长度只随成功写回更新',t=>{
+ const f=fixture(t)
+ const insert=f.actions.insertText
+ let reject=false
+ f.actions.insertText=(text,span)=>reject?false:insert(text,span)
+ const draft=f.open()
+ reject=true
+ assert.throws(()=>draft.updatePartial({segment:0,text:'首批'}),/error\.write/)
+ assert.equal(f.node.data,'左旧右')
+ assert.equal(draft.transcript,'首批')
+ assert.equal(draft.hasText,true)
+ assert.equal(f.writes.length,0)
+ reject=false
+ draft.updatePartial({segment:0,text:'首批修订'})
+ assert.equal(f.node.data,'左首批修订右')
+ assert.equal(draft.transcript,'首批修订')
+ assert.deepEqual(f.writes,[[2,3]])
+ assert.equal([...CSS.highlights.values()][0][0].b,1+'首批修订'.length)
+ reject=true
+ assert.throws(()=>draft.updatePartial({segment:0,text:'首批修订更'}),/error\.write/)
+ assert.equal(f.node.data,'左首批修订右')
+ assert.equal(draft.transcript,'首批修订更')
+ assert.equal([...CSS.highlights.values()][0][0].b,1+'首批修订'.length)
+ assert.equal(f.writes.length,1)
+ reject=false
+ draft.updatePartial({segment:0,text:'首批修订更新'})
+ assert.equal(f.node.data,'左首批修订更新右')
+ assert.equal(draft.transcript,'首批修订更新')
+ assert.equal([...CSS.highlights.values()][0][0].b,1+'首批修订更新'.length)
+ reject=true
+ assert.throws(()=>draft.updatePartial({segment:1,text:'尾字'}),/error\.write/)
+ assert.equal(f.node.data,'左首批修订更新右')
+ assert.equal(draft.transcript,'首批修订更新尾字')
+ reject=false
+ draft.updatePartial({segment:1,text:'尾字!'})
+ assert.equal(f.node.data,'左首批修订更新尾字!右')
+ assert.equal(draft.transcript,'首批修订更新尾字!')
+ assert.deepEqual(f.writes.at(-1),[8,8])
+ assert.equal([...CSS.highlights.values()][0][0].b,1+'首批修订更新尾字!'.length)
 })
 test('草稿版本、身份或内容不符时禁止回填，仍可取回原转写',t=>{
   for(const [expected,change] of [['左旧右',f=>f.edit()],['左手改右',f=>f.node.data='左手改右'],['左旧右',f=>f.actions={...f.actions}]]){
@@ -424,4 +512,82 @@ test('后台取消后返回只恢复原选区一次，迟到结果与空录不�
  assert.equal(again.node.data,'左旧右')
  assert.deepEqual(again.selection.at(-1),[again.node,1,again.node,2])
  assert.equal(again.releases.at(-1).message,'notice.noSpeech')
+})
+test('删除会话清理已释放引用的复制转写，并终止录音与待回填状态',()=>{
+ const copies=new Map([['a','原转写'],['b','其他会话']])
+ const waiting=new Map()
+ let published=0,released=0
+ const finished=[]
+ assert.equal(forgetSession('a',{copies,waiting,getActive:()=>null,finish:r=>finished.push(r),publish:()=>published++}),true)
+ assert.ok(!copies.has('a')&&copies.has('b'))
+ assert.equal(published,1)
+ assert.equal(finished.length,0)
+ waiting.set('c',{hold:{release(){released++}}})
+ assert.equal(forgetSession('c',{copies,waiting,getActive:()=>null,finish:r=>finished.push(r),publish:()=>published++}),true)
+ assert.ok(!waiting.has('c'))
+ assert.equal(released,1)
+ assert.equal(published,2)
+ const active={sessionId:'d'}
+ assert.equal(forgetSession('d',{copies,waiting,getActive:()=>active,finish:r=>finished.push(r),publish:()=>published++}),false)
+ assert.deepEqual(finished,[active])
+ assert.equal(published,2)
+})
+
+test('并排会话中 Esc 只处理本输入卡，不误消费另一会话的按钮与编辑器',async()=>{
+ const {transformSync}=await import('esbuild')
+ const {readFileSync}=await import('node:fs')
+ const {runInNewContext}=await import('node:vm')
+ const source=readFileSync(new URL('../client/controls.ts',import.meta.url),'utf8')
+ const code=transformSync(source,{loader:'ts',format:'cjs'}).code
+ const module={}
+ const capture=[],bubble=[]
+ const window={
+  addEventListener(type,fn,options){
+   if(type==='keydown'&&fn)(options?.capture?capture:bubble).push({fn,signal:options?.signal})
+  },
+  removeEventListener(){},
+  dispatch(target){
+   const e={key:'Escape',isComposing:false,keyCode:27,defaultPrevented:false,cancelBubble:false,target,
+    preventDefault(){this.defaultPrevented=true},stopImmediatePropagation(){this.cancelBubble=true}}
+   for(const listener of [...capture])if(!listener.signal?.aborted)listener.fn(e)
+   if(!e.cancelBubble)for(const listener of [...bubble])if(!listener.signal?.aborted)listener.fn(e)
+   return e
+  },
+ }
+ runInNewContext(code,{module,window,document:{querySelectorAll:()=>[]},
+  require:()=>({createElement:()=>({}),useLayoutEffect(){},useState:()=>[null,()=>{}],useRef:()=>({current:null}),createPortal:x=>x}),
+ })
+ const listenEscape=module.exports.listenEscape
+ const targetFor=(card,role=false)=>({closest(selector){
+  if(selector==='[data-composer-card]')return card
+  if(selector.includes('[role='))return role?{}:null
+  return null
+ }})
+ const cardB={}
+ const targetB=targetFor(cardB)
+ const buttonB=targetFor(cardB)
+ const cardA={querySelector:selector=>selector==='[contenteditable=true]'?editorA:null,querySelectorAll:()=>[]}
+ let targetA
+ const editorA={contains:node=>node===targetA}
+ targetA=targetFor(cardA)
+ let dismissed=0
+ const ctrl=new AbortController()
+ listenEscape(ctrl.signal,cardA,()=>dismissed++)
+ const ignoredButton=window.dispatch(buttonB)
+ assert.equal(dismissed,0)
+ assert.equal(ignoredButton.defaultPrevented,false)
+ assert.equal(ignoredButton.cancelBubble,false)
+ const ignoredEditor=window.dispatch(targetB)
+ assert.equal(dismissed,0)
+ assert.equal(ignoredEditor.defaultPrevented,false)
+ assert.equal(ignoredEditor.cancelBubble,false)
+ const menu=targetFor(cardA,true)
+ const ignoredMenu=window.dispatch(menu)
+ assert.equal(dismissed,0)
+ assert.equal(ignoredMenu.defaultPrevented,false)
+ const own=window.dispatch(targetA)
+ assert.equal(dismissed,1)
+ assert.equal(own.defaultPrevented,true)
+ assert.equal(own.cancelBubble,true)
+ ctrl.abort()
 })

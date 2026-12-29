@@ -25,6 +25,7 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||end>initial.length||original.includes('\ufffc')||original.includes('\n'))throw new DictationError('error.selection')
  if(!CSS.highlights||!window.Highlight)throw new DictationError('error.highlight')
  const parts=new Map<number,string>()
+ const written=new Map<number,string>()
  let expected=initial,revision=span.draftRev,dirty=false,closed=false
  let length=0,committed=false
  const key='dsh-dictation-'+crypto.randomUUID()
@@ -89,6 +90,8 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
      if((dirty||text)&&expected.slice(start,oldEnd)!==text)write(text,start,oldEnd)
      if(text)dirty=true
      length=text.length
+     written.clear()
+     for(const [id,part] of parts)written.set(id,part)
     }
     if(!ended){
      document.head.append(style)
@@ -99,18 +102,21 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
    finally{if(ended)closed=true}
   },
   valid(){try{checkRange();return true}catch{return false}},
-  get hasText(){return editor?length>0:!!this.transcript},
+  get hasText(){return !!this.transcript},
   nearby:initial.slice(Math.max(0,start-100),start)+'｜'+initial.slice(end,end+100),
   updatePartial({segment,text}){
    if(closed||committed)return
    const prev=parts.get(segment)??''
    if(text===prev)return
-   if(!editor){parts.set(segment,text);return}
-   let from=start
-   for(const [id,part] of parts)if(id<segment)from+=part.length
-   write(text,from,dirty?from+prev.length:end)
+   // Keep the newest revision for copy even if this write is refused.
    parts.set(segment,text)
-   length+=text.length-prev.length
+   if(!editor)return
+   const old=written.get(segment)??''
+   let from=start
+   for(const [id,part] of written)if(id<segment)from+=part.length
+   write(text,from,dirty?from+old.length:end)
+   written.set(segment,text)
+   length+=text.length-old.length
    // A synchronous editor update already queued a mutation. Paint it once.
    observer.takeRecords()
    paint()
@@ -125,6 +131,7 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
    length=text.length
    committed=true
    parts.clear()
+   written.clear()
    paint()
    if(raw&&raw!==text)return recovery(editor,actions,owns,revision,start,text,raw)
   },

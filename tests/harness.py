@@ -1,6 +1,7 @@
 """Run a disposable DSH Web profile with actual X-ASR and a scripted local LLM."""
 from pathlib import Path
 import json, os, shutil, socket, subprocess, sys, tempfile, threading, time
+from urllib.parse import quote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 
@@ -29,7 +30,7 @@ for dep in ['@ozymandiasthegreat','sherpa-onnx-node','sherpa-onnx-win-x64']:
 client=plugin/'client.js'
 bundle=client.read_text('utf8')
 assert bundle.count('return module.exports}})')==1
-client.write_text(bundle.replace('return module.exports}})',"""return (p=>({...p,inject:[...p.inject,'workspaces','configForms','uiWorkspace','sessions','conversation'],apply(ctx){
+client.write_text(bundle.replace('return module.exports}})',"""return (p=>({...p,inject:[...p.inject,'workspaces','configForms','uiWorkspace','sessions','conversation','modelDirectories'],async apply(ctx){
  window.testSessions={
   create:async path=>ctx.sessions.create({workspaceId:(await ctx.workspaces.create({path})).workspaceId}),
   show:id=>ctx.uiWorkspace.openSession(id),
@@ -39,12 +40,42 @@ client.write_text(bundle.replace('return module.exports}})',"""return (p=>({...p
    input.addAttachments(['fixture-attachment'])
    input.removeAttachment('fixture-attachment')
   },
-  change:id=>ctx.conversation.input.for(ctx.sessions.binding(id).ctx).setDraft('changed')
+  change:id=>ctx.conversation.input.for(ctx.sessions.binding(id).ctx).setDraft('changed'),
+  changeModel:async(id,model='b-only')=>(await ctx.modelDirectories.directoryFor(id).select({provider:'conversation',model})).ok,
+  selected:id=>ctx.modelDirectories.directoryFor(id).store.getSnapshot().current?.model
  }
  window.savedLanguage=()=>ctx.configForms.get('locale').getSnapshot().value?.preference
  window.switchLanguage=lang=>ctx.locale.setLocale(lang)
  window.shortcutLabel=()=>ctx.shortcuts.catalog.getSnapshot().find(c=>c.id==='dictation.toggle')?.label
- window.addTestWorkspace=path=>ctx.workspaces.create({path});return p.apply(ctx)}}))(module.exports)}})"""),'utf8')
+ window.addTestWorkspace=path=>ctx.workspaces.create({path});
+ await p.apply(ctx);
+ const service=ctx.get('remote:dictation');
+ const listen=service.listen;
+ Object.defineProperty(service,'listen',{configurable:true,enumerable:true,value:function(...args){
+  const sessionId=args[0];
+  const handle=listen.apply(service,args);
+  window.__dictationCommits??=[];
+  return new Proxy(handle,{
+   get(target,prop){
+    if(prop===Symbol.asyncIterator)return ()=>{
+     const iterator=target[Symbol.asyncIterator]();
+     return {
+      next:async()=>{
+       const result=await iterator.next();
+       if(!result.done&&result.value&&result.value.type==='commit')
+        window.__dictationCommits.push({sessionId,reason:result.value.reason,text:result.value.text});
+       return result;
+      },
+      return:(...more)=>iterator.return?.(...more),
+     };
+    }
+    const value=Reflect.get(target,prop,target);
+    return typeof value==='function'?value.bind(target):value;
+   },
+  });
+ }});
+ return undefined
+}}))(module.exports)}})"""),'utf8')
 subprocess.run(['node','--check',client],check=True)
 requests=[]
 class Handler(BaseHTTPRequestHandler):
@@ -66,11 +97,14 @@ class Handler(BaseHTTPRequestHandler):
 
 server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
-route=dict(displayName='Lab',apiKeyEnv='TEST_KEY',api='openai-completions',baseURL=f'http://127.0.0.1:{server.server_port}/v1',
-           models=[dict(id='lab-only',name='Lab',contextWindow=65536+131072,maxTokens=131072)])
+models=[dict(id='lab-only',name='Lab',contextWindow=65536+131072,maxTokens=131072)]
+route=dict(displayName='Lab',apiKeyEnv='TEST_KEY',api='openai-completions',baseURL=f'http://127.0.0.1:{server.server_port}/v1',models=models)
 patch=[dict(id='ui-settings-general',config=dict(welcomeNoticeVersion='2026-09-28.1')),dict(id='working-directory',config=dict(defaultDirectory=str(work)))]
 if '--local' not in sys.argv:
- patch.extend([dict(id='llm-pi-ai',config=dict(providers={'lab':route})),dict(id='agent-default-model',config=dict(provider='lab',model='lab-only'))])
+ chat_models=[{**route['models'][0],'id':'chat-only'}]
+ if '--background' in sys.argv:chat_models.append({**route['models'][0],'id':'b-only','name':'Other'})
+ chat={**route,'models':chat_models}
+ patch.extend([dict(id='llm-pi-ai',config=dict(providers={'lab':route,'conversation':chat})),dict(id='agent-default-model',config=dict(provider='conversation',model='chat-only')),dict(id='auxiliary-model',config=dict(model=dict(provider='lab',model='lab-only')))])
 pkg={'name':'voice-lab','private':True,'dependencies':{'dsh-voice-input-together':json.loads((plugin/'package.json').read_bytes())['version']},'dsh':{'profile':{'bundles':['@deepseek-ai/dsh-base','@deepseek-ai/dsh-web-app','dsh-voice-input-together']}}}
 for name,data in [('package.json',pkg),('cordis.yml',[]),('cordis.patch.yml',patch)]:
  (profile/name).write_text(json.dumps(data),'utf8')
@@ -123,6 +157,9 @@ try:
   page.goto(next(x.split('dsh web: ')[1] for x in log.read_text().splitlines() if 'dsh web:' in x))
   page.wait_for_function("()=>window.addTestWorkspace!==undefined",timeout=35000)
   page.wait_for_timeout(2200)
+  intro=page.get_by_role('dialog',name='Get started' if language=='en' else '开始使用')
+  page.add_locator_handler(intro,lambda:page.keyboard.press('Escape'))
+  if intro.count():page.keyboard.press('Escape')
   if '--background' in sys.argv:
    a=page.evaluate('path=>testSessions.create(path)',str(work))
    page.evaluate('sid=>testSessions.show(sid)',a)
@@ -134,12 +171,11 @@ try:
     page.get_by_label('New session in work' if language=='en' else '在“work”中新建会话',exact=True).first.click(timeout=12000)
   page.locator('#dictation').wait_for(timeout=35000)
   page.wait_for_timeout(1200)
-  intro=page.get_by_role('dialog',name='Get started' if language=='en' else '开始使用')
-  if intro.count():intro.get_by_role('button').first.click()
+  if intro.count():page.keyboard.press('Escape')
   if native:
    page.evaluate('lang=>switchLanguage(lang)',language)
    page.wait_for_timeout(600)
-   if intro.count():intro.get_by_role('button').first.click()
+   if intro.count():page.keyboard.press('Escape')
    page.screenshot(path=lab/'native.png')
   ed=page.locator('[contenteditable=true]:visible').last
   btn=page.locator('#dictation')
@@ -191,8 +227,63 @@ try:
      page.wait_for_function('label=>document.querySelector("#dictation")?.ariaLabel===label',arg=ui['action.background'],timeout=5000)
      assert page.locator('.ds-voice').get_attribute('aria-busy')=='false'
      assert not page.locator('[data-dictation-blocked]').count() and not dim()
-   def holds():
-    return page.evaluate('sid=>testSessions.holds(sid)',a)
+   def holds(sid=None):
+    return page.evaluate('sid=>testSessions.holds(sid)',a if sid is None else sid)
+   def b11_branch(explicit):
+    mark=len(requests)
+    commit_mark=page.evaluate("()=>(window.__dictationCommits??[]).length")
+    if explicit:
+     assert page.evaluate('sid=>testSessions.changeModel(sid,"chat-only")',a)
+     page.wait_for_function("sid=>testSessions.selected(sid)==='chat-only'",arg=a)
+    seed()
+    start()
+    assert page.evaluate('sid=>testSessions.selected(sid)',a)=='chat-only'
+    show(other[0],True)
+    ed.click()
+    ed.evaluate("el=>{el.focus();getSelection().selectAllChildren(el)}")
+    page.keyboard.insert_text('other-draft-marker')
+    page.wait_for_timeout(150)
+    assert ed.inner_text()=='other-draft-marker'
+    assert page.evaluate('sid=>testSessions.changeModel(sid)',other[0])
+    page.wait_for_function("sid=>testSessions.selected(sid)==='b-only'",arg=other[0])
+    page.wait_for_timeout(3000)
+    choices=page.evaluate('ids=>ids.map(sid=>testSessions.selected(sid))',[a,other[0]])
+    print('fixture model choices:',choices,flush=True)
+    assert choices[1]=='b-only'
+    assert choices[0]==('chat-only' if explicit else 'b-only')
+    assert page.evaluate("tracks.at(-1).readyState==='live'")
+    if explicit:assert holds(a)==1
+    btn.click()
+    state('idle')
+    new_requests=requests[mark:]
+    print('B11 request count, expected model, foreign marker present:',len(new_requests),[r.get('model') for r in new_requests],'other-draft-marker' in json.dumps(requests),flush=True)
+    if explicit:
+     assert len(new_requests)==1 and new_requests[0].get('model')=='lab-only'
+    else:
+     assert len(new_requests)==0
+    assert 'other-draft-marker' not in json.dumps(requests)
+    assert ed.inner_text()=='other-draft-marker'
+    assert page.evaluate('sid=>testSessions.changeModel(sid,"chat-only")',other[0])
+    page.wait_for_function("sid=>testSessions.selected(sid)==='chat-only'",arg=other[0])
+    show(a)
+    assert holds()==0
+    page.wait_for_function("sid=>testSessions.selected(sid)==='chat-only'",arg=a)
+    result=ed.inner_text()
+    new_commits=page.evaluate("({sid,mark})=>(window.__dictationCommits??[]).slice(mark).filter(c=>c.sessionId===sid)",{'sid':a,'mark':commit_mark})
+    assert len(new_commits)==1
+    if explicit:
+     assert new_commits[0].get('reason')=='polished'
+     assert result=='前文｜整理成功。后文'
+     print('B11 explicit primary: one lab-only request, no B draft, A filled once OK',flush=True)
+    else:
+     assert new_commits[0].get('reason') in ('local','fallback')
+     assert result=='前文｜'+new_commits[0].get('text','')+'后文','A did not retain local transcript'
+     print('B11 default drift: zero requests, local transcript retained, A filled once OK',flush=True)
+    show(other[0])
+    assert ed.inner_text()=='other-draft-marker'
+    show(a)
+    assert ed.inner_text()==result
+    print('restored B model and global default to chat-only',flush=True)
    page.evaluate('''()=>{
     const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     window.tracks=[]
@@ -240,10 +331,16 @@ try:
     state('listening')
    before=len(dim())
    show(other[0],True)
+   btn.focus()
+   page.keyboard.press('Escape')
+   page.wait_for_timeout(150)
+   assert btn.get_attribute('data-state')=='listening'
+   assert page.evaluate("tracks.at(-1).readyState==='live'")
    ed.click(timeout=3500)
    page.keyboard.insert_text('unrelated')
    page.keyboard.press('Escape')
    assert ed.inner_text()=='unrelated'
+   assert page.evaluate("tracks.at(-1).readyState==='live'")
    show(other[1],True)
    assert not ed.inner_text().strip()
    page.wait_for_timeout(1500)
@@ -286,6 +383,188 @@ try:
     print('return while refining, keep original OK',flush=True)
    seed()
    start()
+   show(other[0],True)
+   page.evaluate("()=>{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}")
+   assert page.evaluate("()=>!document.activeElement||!document.activeElement.closest||!document.activeElement.closest('[data-composer-card]')")
+   page.keyboard.press('Control+Shift+m')
+   state('idle')
+   assert holds()==1 and page.evaluate("tracks.at(-1).readyState==='ended'")
+   show(a)
+   assert holds()==0 and not dim()
+   print('background shortcut from B page focus OK',flush=True)
+   if '--local' not in sys.argv:
+    b11_branch(False)
+    b11_branch(True)
+    mark=len(requests)
+    seed()
+    start()
+    assert page.evaluate('sid=>testSessions.changeModel(sid,"b-only")',a)
+    state('idle')
+    assert holds()==0 and page.evaluate("tracks.at(-1).readyState==='ended'")
+    assert len(requests)==mark
+    assert page.evaluate('sid=>testSessions.changeModel(sid,"chat-only")',a)
+    page.wait_for_function("sid=>testSessions.selected(sid)==='chat-only'",arg=a)
+    print('A own model change still stops without reassigning route OK',flush=True)
+   show(other[0])
+   seed()
+   start()
+   pre_leave=dim()
+   show(a,True)
+   if '--local' in sys.argv:page.wait_for_timeout(2200)
+   btn.click()
+   state('idle')
+   assert holds(other[0])==1
+   if '--local' in sys.argv:
+    commits=page.evaluate("sid=>(window.__dictationCommits??[]).filter(c=>c.sessionId===sid)",other[0])
+    assert commits and commits[-1]['reason']=='local'
+    final_local=commits[-1]['text']
+    assert final_local!=pre_leave,'background revisions did not change B local commit'
+    seed()
+    start()
+    show(other[0],True)
+    page.wait_for_function("()=>{const e=document.querySelector('[contenteditable=true]');return e&&e.innerText.startsWith('前文｜')&&e.innerText.endsWith('后文')&&e.innerText!=='前文｜后文'}",timeout=8000)
+    assert ed.inner_text()=='前文｜'+final_local+'后文','B local backfill did not match final commit'
+    assert not requests and not page.locator('.ds-restore').count()
+    assert holds(other[0])==0 and holds()==1
+    assert page.evaluate("tracks.at(-1).readyState==='live'")
+    btn.click()
+    state('idle')
+    assert not page.locator('.ds-restore').count()
+    show(a)
+    assert holds()==0 and not dim()
+    print('local B pending backfill: raw text, no request, no restore entry, A continuous OK',flush=True)
+   else:
+    body=requests[-1]['messages'][-1]['content']
+    raw_b=json.loads(body if isinstance(body,str) else body[0]['text'])['本次转写']
+    seed()
+    start()
+    show(other[0],True)
+    page.wait_for_function("()=>{const e=document.querySelector('[contenteditable=true]');return e&&e.innerText==='前文｜整理成功。后文'}",timeout=8000)
+    ed.evaluate("el=>el.focus()")
+    page.keyboard.press('Control+z')
+    page.wait_for_function("()=>{const e=document.querySelector('[contenteditable=true]');return e&&e.innerText.startsWith('前文｜')&&e.innerText.endsWith('后文')&&!e.innerText.includes('整理成功。')}",timeout=4000)
+    assert ed.inner_text()=='前文｜'+raw_b+'后文'
+    assert holds(other[0])==0 and holds()==1
+    assert page.evaluate("tracks.at(-1).readyState==='live'")
+    btn.click()
+    state('idle')
+    show(a)
+    assert holds()==0 and not dim()
+    print('B pending write-back and own undo survive A recording OK',flush=True)
+    show(other[0])
+    seed()
+    start()
+    show(a,True)
+    btn.click()
+    state('idle')
+    assert holds(other[0])==1
+    seed()
+    start()
+    show(other[0],True)
+    page.wait_for_function("()=>{const e=document.querySelector('[contenteditable=true]');return e&&e.innerText==='前文｜整理成功。后文'}",timeout=8000)
+    page.evaluate('sid=>testSessions.cycleAttachment(sid)',other[0])
+    page.wait_for_timeout(300)
+    probe=page.evaluate("""()=>{
+     const ed=document.querySelector('[contenteditable=true]')
+     const before=ed.innerText
+     window.__undoProbe=null
+     const probe=e=>{
+      window.__undoProbe={key:e.key,code:e.code,ctrlKey:e.ctrlKey}
+      e.preventDefault();e.stopImmediatePropagation()
+      window.removeEventListener('keydown',probe,true)
+     }
+     window.addEventListener('keydown',probe,true)
+     const event=new KeyboardEvent('keydown',{key:'z',code:'KeyZ',ctrlKey:true,bubbles:true,cancelable:true})
+     ed.dispatchEvent(event)
+     return {probe:window.__undoProbe,text:ed.innerText,before,defaultPrevented:event.defaultPrevented}
+    }""")
+    assert probe['probe'],'host undo probe was not reached'
+    assert probe['text']==probe['before']=='前文｜整理成功。后文','B text did not stay unchanged'
+    assert holds(other[0])==0 and holds()==1
+    assert page.evaluate("tracks.at(-1).readyState==='live'")
+    btn.click()
+    state('idle')
+    assert not page.locator('.ds-restore').count()
+    show(a)
+    assert holds()==0 and not dim()
+    print('attachment change invalidates B recovery before host undo, A continuous OK',flush=True)
+    show(other[0])
+    seed()
+    start()
+    show(a,True)
+    btn.click()
+    state('idle')
+    assert holds(other[0])==1
+    body=requests[-1]['messages'][-1]['content']
+    raw_b=json.loads(body if isinstance(body,str) else body[0]['text'])['本次转写']
+    seed()
+    start()
+    show(other[0],True)
+    page.wait_for_function("()=>{const e=document.querySelector('[contenteditable=true]');return e&&e.innerText==='前文｜整理成功。后文'}",timeout=8000)
+    page.set_viewport_size({'width':460,'height':800})
+    page.wait_for_timeout(300)
+    assert page.locator('.ds-restore').count()==1 and page.locator('.ds-restore').is_visible()
+    assert page.locator('#dictation').get_attribute('data-state')=='listening'
+    assert page.locator('#dictation').is_visible() and page.locator('.ds-voice time').is_visible()
+    assert page.locator('.ds-voice').get_attribute('aria-busy')=='false'
+    assert page.locator('.ds-voice time').count()==1
+    page.locator('.ds-restore').click()
+    page.wait_for_function("()=>{const e=document.querySelector('[contenteditable=true]');return e&&e.innerText.startsWith('前文｜')&&e.innerText.endsWith('后文')&&!e.innerText.includes('整理成功。')}",timeout=4000)
+    assert ed.inner_text()=='前文｜'+raw_b+'后文','B restore did not keep raw transcript'
+    assert not page.locator('.ds-restore').count()
+    assert holds(other[0])==0 and holds()==1
+    assert page.evaluate("tracks.at(-1).readyState==='live'")
+    page.set_viewport_size({'width':1200,'height':800})
+    page.wait_for_timeout(200)
+    btn.click()
+    state('idle')
+    show(a)
+    assert holds()==0 and not dim()
+    print('model B restore button actionable during A recording in narrow window OK',flush=True)
+   show(other[0])
+   seed()
+   start()
+   show(a,True)
+   btn.click()
+   state('idle')
+   assert holds(other[0])==1
+   if '--local' in sys.argv:
+    commits=page.evaluate("sid=>(window.__dictationCommits??[]).filter(c=>c.sessionId===sid)",other[0])
+    assert commits and commits[-1]['reason']=='local'
+    expected_copy=commits[-1]['text']
+   else:
+    body=requests[-1]['messages'][-1]['content']
+    expected_copy=json.loads(body if isinstance(body,str) else body[0]['text'])['本次转写']
+   page.evaluate('sid=>testSessions.change(sid)',other[0])
+   show(other[0])
+   assert page.locator('.ds-copy').count()==1 and holds(other[0])==0
+   assert ed.inner_text()=='changed'
+   show(a)
+   seed()
+   start()
+   show(other[0],True)
+   page.set_viewport_size({'width':460,'height':800})
+   page.wait_for_timeout(300)
+   assert page.locator('.ds-copy').count()==1 and page.locator('.ds-copy').is_visible()
+   assert page.locator('#dictation').get_attribute('data-state')=='listening'
+   assert page.locator('#dictation').is_visible() and page.locator('.ds-voice time').is_visible()
+   assert page.locator('.ds-voice').get_attribute('aria-busy')=='false'
+   assert page.locator('.ds-voice time').count()==1
+   page.evaluate('()=>{window.copied=0;navigator.clipboard.writeText=async text=>{window.copied=text.length}}')
+   page.locator('.ds-copy').click()
+   page.locator('.ds-copy').wait_for(state='detached')
+   assert page.evaluate('()=>window.copied')==len(expected_copy),'copied transcript length mismatch'
+   assert page.evaluate("tracks.at(-1).readyState==='live'") and holds()==1
+   assert ed.inner_text()=='changed'
+   page.set_viewport_size({'width':1200,'height':800})
+   page.wait_for_timeout(200)
+   btn.click()
+   state('idle')
+   show(a)
+   assert holds()==0 and not dim()
+   print('B conflict copy actionable during A recording in narrow window OK',flush=True)
+   seed()
+   start()
    show(other[1],True)
    page.evaluate('sid=>testSessions.change(sid)',a)
    btn.click()
@@ -322,6 +601,44 @@ try:
    state('idle')
    show(a)
    assert len(ed.inner_text())>5 and holds()==0
+   # Leave before the first character appears; buffered revisions must be
+   # applied once when A remounts, without restarting capture.
+   seed()
+   btn.click()
+   state('listening')
+   assert not dim()
+   show(other[0],True)
+   page.wait_for_timeout(2500)
+   show(a)
+   page.wait_for_function("()=>{const e=document.querySelector('[contenteditable=true]');return e&&e.innerText.startsWith('前文｜')&&e.innerText.endsWith('后文')&&e.innerText!=='前文｜后文'}",timeout=8000)
+   state('listening')
+   assert holds()==1 and dim()
+   btn.click()
+   state('idle')
+   assert holds()==0 and not dim()
+   # A's result waits while B starts a fresh round; returning to A restores
+   # A's completed result while B keeps recording, and A can stop B.
+   seed()
+   start()
+   show(other[0],True)
+   btn.click()
+   state('idle')
+   assert holds(a)==1 and holds(other[0])==0
+   btn.click()
+   state('listening')
+   assert holds(a)==1 and holds(other[0])==1
+   show(a)
+   page.wait_for_function('label=>document.querySelector("#dictation")?.ariaLabel===label',arg=ui['action.background'],timeout=5000)
+   assert page.locator('.ds-voice').get_attribute('aria-busy')=='false'
+   assert holds(a)==0 and holds(other[0])==1
+   assert ed.inner_text().startswith('前文｜') and ed.inner_text().endswith('后文') and ed.inner_text()!='前文｜后文'
+   btn.click()
+   state('idle')
+   assert holds(a)==0 and holds(other[0])==1
+   show(other[0])
+   assert holds(other[0])==0
+   show(a)
+   print('no-first-character leave and pending A with new B round OK',flush=True)
    start()
    if '--local' not in sys.argv:
     show(other[0],True)
@@ -338,6 +655,7 @@ try:
     print('B sent to local scripted provider, A still recording',flush=True)
    page.evaluate("window.dispatchEvent(new Event('pagehide'))")
    assert page.evaluate("tracks.every(t=>t.readyState==='ended')") and holds()==0
+   if '--local' in sys.argv:assert not requests
    assert not errors,errors
    print('device interruption, page teardown and release OK',flush=True)
    print('PASS background',len(requests))
@@ -421,6 +739,7 @@ try:
     btn.click()
     state('idle')
     assert len(requests)==n and not dim()
+    assert all(req['model']=='lab-only' for req in requests)
     body=requests[-1]['messages'][-1]['content']
     transcript=json.loads(body if isinstance(body,str) else body[0]['text'])['本次转写']
     expected='整理成功。' if n!=3 else transcript
@@ -478,7 +797,7 @@ try:
   page.reload()
   btn.wait_for(timeout=35000)
   page.wait_for_timeout(1500)
-  if intro.count():intro.get_by_role('button').first.click()
+  if intro.count():page.keyboard.press('Escape')
   seed()
   start()
   assert not panel.count()
@@ -498,11 +817,12 @@ try:
   if '--languages' in sys.argv:
    for lang in languages:
     switch(lang)
-    page.route('**/dictation/local',lambda route:route.fulfill(status=409),times=1)
+    page.route('**/dictation/local?sessionId=*',lambda route:route.fulfill(status=409),times=1)
     btn.click()
     page.get_by_text(messages(lang)['error.busy'],exact=True).wait_for(timeout=5000)
   page.evaluate("key=>localStorage.removeItem(key)",approval)
-  page.route('**/dictation/local',lambda route:route.fulfill(status=428,body='615000000'),times=1)
+  target={} if '--local' in sys.argv else {'X-Dictation-Route':quote(json.dumps(dict(provider='lab',model='lab-only')))}
+  page.route('**/dictation/local?sessionId=*',lambda route:route.fulfill(status=428,headers=target,body='615000000'),times=1)
   btn.click()
   install=page.get_by_text(ui['action.download'] if '--local' in sys.argv else ui['action.downloadEdit'],exact=True)
   install.wait_for()
@@ -540,7 +860,7 @@ try:
   page.get_by_text(ui['action.cancel'],exact=True).click()
   state('idle')
   assert not remembered()
-  page.route('**/dictation/local',lambda route:route.fulfill(status=428,headers={'X-Dictation-Resume':'1'},body='300000000'),times=1)
+  page.route('**/dictation/local?sessionId=*',lambda route:route.fulfill(status=428,headers={**target,'X-Dictation-Resume':'1'},body='300000000'),times=1)
   btn.click()
   resume=page.get_by_text(ui['action.resume'] if '--local' in sys.argv else ui['action.resumeEdit'],exact=True)
   resume.wait_for()
@@ -550,6 +870,11 @@ try:
   state('idle')
   assert remembered()==(None if '--local' in sys.argv else '1')
   assert not errors,errors
+  if '--local' in sys.argv:assert not requests
+  else:assert requests and all(req['model']=='lab-only' for req in requests)
+  (lab/'web-result.json').write_text(json.dumps(dict(
+   requests=len(requests),models=sorted(set(req['model'] for req in requests)),
+   locales=languages if '--languages' in sys.argv else [language])),encoding='utf8')
   print('PASS',len(requests))
 finally:
  if 'chrome' in globals():
