@@ -1,5 +1,9 @@
 # 更新记录
 
+## [0.5.2](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.5.2) · 2026-12-29
+
+- 新增对 DSH Desktop `0.4.0-rc.2` 的支持，继续支持 `0.4.0-rc.1`。系统要求仍为 Windows x64。
+
 ## [0.5.1](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.5.1) · 2026-12-29
 
 - 听写整理会更主动地删去空泛铺垫、合并重复表达，让长句更简洁，同时保留原有语气、具体要求和限制。

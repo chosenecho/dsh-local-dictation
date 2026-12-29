@@ -36,7 +36,7 @@ def verify_package(source, installed):
         raise ValueError("Invalid auxiliary task preference row")
     if len(entries) - 1 != len(slots):
         raise ValueError("Unexpected Cordis registration")
-    if pkg["engines"]["dsh"] != "0.4.0-rc.1":
+    if pkg["engines"]["dsh"] != ">=0.4.0-rc.1 <=0.4.0-rc.2":
         raise ValueError("Review host compatibility")
     client = pkg["dsh"]["client"]
     if client["platform"] != "web" or not client["immediately"] or (
