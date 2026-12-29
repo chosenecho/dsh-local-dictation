@@ -67,3 +67,11 @@ test('an interruption keeps the original reason when visible text survives',t=>{
  r.interrupt('error.micDisconnected')
  assert.deepEqual(events,['keep',{key:'notice.kept',reason:'error.micDisconnected'}])
 })
+
+test('进入整理时记录单调时钟起点，供返回原会话继续计算使用原文等待',t=>{
+ const {r,events}=recording(t)
+ const before=performance.now()
+ r.accept(polishing)
+ assert.ok(r.polishingAt>=before&&r.polishingAt<=performance.now())
+ assert.deepEqual(events,['polishing'])
+})

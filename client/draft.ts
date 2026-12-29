@@ -25,15 +25,21 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||end>initial.length||original.includes('\ufffc')||original.includes('\n'))throw new DictationError('error.selection')
  if(!CSS.highlights||!window.Highlight)throw new DictationError('error.highlight')
  const parts=new Map<number,string>()
+ const written=new Map<number,string>()
  let expected=initial,revision=span.draftRev,dirty=false,closed=false
  let length=0,committed=false
  const key='dsh-dictation-'+crypto.randomUUID()
+ // The editor may disappear while the same recording keeps receiving revisions.
+ // Keep the last written length separate from the latest audio transcript.
+ const originalActions=new WeakRef(actions)
+ let result,undoOnReturn=false
+ const transcript=()=>[...parts.keys()].sort((a,b)=>a-b).map(k=>parts.get(k)).join('')
  const style=document.createElement('style')
  style.textContent='::highlight('+key+'){color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 60%,transparent)}'
  document.head.append(style)
  function paint(){
   CSS.highlights.delete(key)
-  if(closed||committed||!length)return
+  if(!editor||closed||committed||!length)return
   const {text,leaves}=projection(editor)
   if(text!==expected)return
   const ranges=[]
@@ -59,35 +65,78 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
   expected=expected.slice(0,from)+text+expected.slice(to)
   revision=actions.captureInsertion().draftRev
  }
+ function unbind(){
+  observer.disconnect()
+  CSS.highlights.delete(key)
+  style.remove()
+  editor=actions=owns=onPending=null
+ }
  return {
+  detach:unbind,
+  get detached(){return !editor},
+  get transcript(){return result?.raw||result?.text||transcript()},
+  attach(nextEditor,nextActions,nextOwns,pending){
+   if(editor||!nextEditor||nextActions!==originalActions.deref())throw new DictationError('error.draftChanged')
+   editor=nextEditor;actions=nextActions;owns=nextOwns;onPending=pending
+   const ended=closed
+   closed=false
+   try{
+    checkRange()
+    if(ended&&undoOnReturn)return this.close(true)
+    if(ended&&result)return this.commitAll(result)
+    if(parts.size){
+     const text=transcript()
+     const oldEnd=dirty?start+length:end
+     if((dirty||text)&&expected.slice(start,oldEnd)!==text)write(text,start,oldEnd)
+     if(text)dirty=true
+     length=text.length
+     written.clear()
+     for(const [id,part] of parts)written.set(id,part)
+    }
+    if(!ended){
+     document.head.append(style)
+     observer.observe(editor,{subtree:true,childList:true,characterData:true})
+     paint()
+    }
+   }catch(e){unbind();throw e}
+   finally{if(ended)closed=true}
+  },
   valid(){try{checkRange();return true}catch{return false}},
-  get hasText(){return length>0},
+  get hasText(){return !!this.transcript},
   nearby:initial.slice(Math.max(0,start-100),start)+'｜'+initial.slice(end,end+100),
   updatePartial({segment,text}){
    if(closed||committed)return
    const prev=parts.get(segment)??''
    if(text===prev)return
-   let from=start
-   for(const [id,part] of parts)if(id<segment)from+=part.length
-   write(text,from,dirty?from+prev.length:end)
+   // Keep the newest revision for copy even if this write is refused.
    parts.set(segment,text)
-   length+=text.length-prev.length
+   if(!editor)return
+   const old=written.get(segment)??''
+   let from=start
+   for(const [id,part] of written)if(id<segment)from+=part.length
+   write(text,from,dirty?from+old.length:end)
+   written.set(segment,text)
+   length+=text.length-old.length
    // A synchronous editor update already queued a mutation. Paint it once.
    observer.takeRecords()
    paint()
   },
   commitAll({text,raw}){
    if(closed||committed)return
+   result={text,raw}
+   if(!editor)return
    const oldEnd=dirty?start+length:end
    if(expected.slice(start,oldEnd)===text)checkRange()
    else write(text,start,oldEnd)
    length=text.length
    committed=true
    parts.clear()
+   written.clear()
    paint()
    if(raw&&raw!==text)return recovery(editor,actions,owns,revision,start,text,raw)
   },
   close(undo){
+   if(!editor){closed=true;undoOnReturn=undo;return}
    try{
     if(undo&&dirty)write(original,start,start+length)
     if(undo&&original){

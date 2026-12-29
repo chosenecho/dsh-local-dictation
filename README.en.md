@@ -40,14 +40,20 @@ This release targets only DeepSeek Harness Desktop `0.4.0-rc.1` on **Windows x64
 | Click again, press `Ctrl+M`, or press `Enter` in the input box | The microphone closes. X-ASR finishes the last words, then the model refines the text at most once. After two seconds of refinement, choose **Use transcript** to ignore any later result |
 | Press `Esc` before the draft is final | Remove only text the plugin can safely identify from this round and restore the original selection where possible. Manual edits stop automatic updates |
 
-If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` once in the draft to restore this round's full transcript. Recovery ends when you edit, send, change conversations, start another round, or revise with the separately installed Clarify Together plugin. Switching conversations during dictation ends the round and leaves visible text in the original conversation.
+If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` once in the draft to restore this round's full transcript. Recovery ends when you edit, send, change conversations, start another round, or revise with the separately installed Clarify Together plugin. In version 0.4.2, switching conversations or hiding the page stops dictation. Text already shown stays in the original conversation.
+
+### Background dictation (coming in a future release)
+
+Once you start dictation in conversation A, the microphone will stay on when you switch apps, minimize the window, or open conversation B. **All dictated text goes to A’s draft. Nothing is sent as a chat message automatically.** If you want recording to end before you leave, click **Stop** first.
+
+You can type and press `Enter` to send messages in B as usual. Click **Stop** where the microphone normally appears or use your dictation shortcut to stop recording for A. Return to A to see the transcript or refined text. If the draft or its attachments have changed, choose **Copy transcript** to retrieve the text without overwriting your edits. Reloading the page or quitting DSH turns off the microphone and discards any text not yet written to the draft.
 
 <a id="privacy-and-offline-use"></a>
 
 ## Data and privacy
 
 - **Audio stays on your device.** The plugin saves no recordings and logs neither transcripts nor context. DSH manages the draft.
-- **Cloud refinement sends text.** With your approval, once you stop and transcription finishes, the current conversation model receives the full transcript, an editing prompt and context. Context comes from the draft around the cursor and recent visible exchanges in this conversation at the start of dictation, up to 800 UTF-16 code units combined. Remote providers may charge for usage. Even before you send the chat message, `Esc`, **Use transcript** and **Restore transcript** cannot retract text already sent to the model.
+- **Cloud refinement sends text.** With your approval, once you stop and transcription finishes, the model approved for the original conversation when you started dictation receives the full transcript, an editing prompt and context. Context comes from the draft around the cursor and recent visible exchanges in the original conversation at the start of dictation, up to 800 UTF-16 code units combined. Switching conversations does not add context from another conversation. Remote providers may charge for usage. Even before you send the chat message, `Esc`, **Use transcript** and **Restore transcript** cannot retract text already sent to the model.
 - **Microphone permission and refinement approval are separate.** The plugin remembers each approved provider and model pair in DSH site storage (`localStorage`) across conversations and restarts. New pairs require approval. If storage is unavailable, approval lasts only for this run. When combined with a download, approval is saved only after verification succeeds.
 
 <a id="model-and-resources"></a>
