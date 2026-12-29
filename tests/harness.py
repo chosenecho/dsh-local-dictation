@@ -29,7 +29,18 @@ for dep in ['@ozymandiasthegreat','sherpa-onnx-node','sherpa-onnx-win-x64']:
 client=plugin/'client.js'
 bundle=client.read_text('utf8')
 assert bundle.count('return module.exports}})')==1
-client.write_text(bundle.replace('return module.exports}})',"""return (p=>({...p,inject:[...p.inject,'workspaces','configForms'],apply(ctx){
+client.write_text(bundle.replace('return module.exports}})',"""return (p=>({...p,inject:[...p.inject,'workspaces','configForms','uiWorkspace','sessions','conversation'],apply(ctx){
+ window.testSessions={
+  create:async path=>ctx.sessions.create({workspaceId:(await ctx.workspaces.create({path})).workspaceId}),
+  show:id=>ctx.uiWorkspace.openSession(id),
+  holds:id=>ctx.sessions.retainInfo(id).getSnapshot().retainedBy['dsh-voice-input-together']??0,
+  cycleAttachment:id=>{
+   const input=ctx.conversation.input.for(ctx.sessions.binding(id).ctx)
+   input.addAttachments(['fixture-attachment'])
+   input.removeAttachment('fixture-attachment')
+  },
+  change:id=>ctx.conversation.input.for(ctx.sessions.binding(id).ctx).setDraft('changed')
+ }
  window.savedLanguage=()=>ctx.configForms.get('locale').getSnapshot().value?.preference
  window.switchLanguage=lang=>ctx.locale.setLocale(lang)
  window.shortcutLabel=()=>ctx.shortcuts.catalog.getSnapshot().find(c=>c.id==='dictation.toggle')?.label
@@ -42,12 +53,12 @@ class Handler(BaseHTTPRequestHandler):
   body=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
   requests.append(body)
   n=len(requests)
-  time.sleep(3.4 if n==1 else .45)
+  time.sleep(3.4 if n==1 or (n==2 and '--background' in sys.argv) else .45)
   try:
    self.send_response(200)
    self.send_header('Content-Type','text/event-stream')
    self.end_headers()
-   for delta,reason in [({'role':'assistant','content':'整理成功。'},None),({},'length' if n==3 else 'stop')]:
+   for delta,reason in [({'role':'assistant','content':'整理成功。'},None),({},'length' if n==3 and '--background' not in sys.argv else 'stop')]:
     chunk=dict(id='test',object='chat.completion.chunk',created=1,model='lab-only',choices=[dict(index=0,delta=delta,finish_reason=reason)])
     self.wfile.write(('data: '+json.dumps(chunk)+'\n\n').encode())
    self.wfile.write(b'data: [DONE]\n\n')
@@ -77,8 +88,34 @@ try:
   if 'dsh web:' in log.read_text(errors='replace'):break
   time.sleep(.15)
  with sync_playwright() as pw:
-  b=pw.chromium.launch(args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+str(root/'research/fixtures/dictation-zh-canonical.wav')])
-  page=b.new_page(locale=language,color_scheme='dark' if '--dark' in sys.argv else 'light',viewport={'width':1200,'height':800})
+  media=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+str(root/'research/fixtures/dictation-zh-canonical.wav')]
+  native='--minimize' in sys.argv and '--background' in sys.argv
+  if native:
+   # Playwright's default focus emulation masks document.hidden. Use a disposable
+   # native window off screen, with normal timer throttling and no focus emulation.
+   data=lab/'chromium'
+   chrome=subprocess.Popen([pw.chromium.executable_path,*media,'--no-first-run','--no-default-browser-check',
+    '--disable-background-networking','--disable-features=CalculateNativeWinOcclusion','--window-position=-8000,-6000',
+    '--remote-debugging-port=0','--user-data-dir='+str(data),'about:blank'],env=env,cwd=lab,
+    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
+   for _ in range(150):
+    if (data/'DevToolsActivePort').exists():break
+    time.sleep(.1)
+   debug_port=(data/'DevToolsActivePort').read_text().splitlines()[0]
+   b=pw.chromium.connect_over_cdp('http://127.0.0.1:'+debug_port,no_defaults=True)
+   page=b.contexts[0].pages[0]
+   page.bring_to_front()
+   page.set_viewport_size({'width':1200,'height':800})
+   cdp=page.context.new_cdp_session(page)
+   window=cdp.send('Browser.getWindowForTarget')['windowId']
+   def window_state(target):
+    cdp.send('Browser.setWindowBounds',dict(windowId=window,bounds=dict(windowState=target)))
+    page.wait_for_timeout(500)
+    assert cdp.send('Browser.getWindowBounds',dict(windowId=window))['bounds']['windowState']==target
+    assert page.evaluate('document.hidden')==(target=='minimized')
+  else:
+   b=pw.chromium.launch(args=media)
+   page=b.new_page(locale=language,color_scheme='dark' if '--dark' in sys.argv else 'light',viewport={'width':1200,'height':800})
   errors=[]
   page.on('pageerror',lambda e:errors.append(str(e)[:150]))
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') or r.request.url.startswith('blob:') else r.abort())
@@ -86,7 +123,10 @@ try:
   page.goto(next(x.split('dsh web: ')[1] for x in log.read_text().splitlines() if 'dsh web:' in x))
   page.wait_for_function("()=>window.addTestWorkspace!==undefined",timeout=35000)
   page.wait_for_timeout(2200)
-  if not page.locator('#dictation').count():
+  if '--background' in sys.argv:
+   a=page.evaluate('path=>testSessions.create(path)',str(work))
+   page.evaluate('sid=>testSessions.show(sid)',a)
+  elif not page.locator('#dictation').count():
    if not page.get_by_text('work',exact=True).count():
     page.evaluate('p=>window.addTestWorkspace(p)',str(work))
    page.get_by_text('work',exact=True).first.hover()
@@ -96,6 +136,11 @@ try:
   page.wait_for_timeout(1200)
   intro=page.get_by_role('dialog',name='Get started' if language=='en' else '开始使用')
   if intro.count():intro.get_by_role('button').first.click()
+  if native:
+   page.evaluate('lang=>switchLanguage(lang)',language)
+   page.wait_for_timeout(600)
+   if intro.count():intro.get_by_role('button').first.click()
+   page.screenshot(path=lab/'native.png')
   ed=page.locator('[contenteditable=true]:visible').last
   btn=page.locator('#dictation')
   card=page.locator('[data-composer-card]').last
@@ -133,6 +178,171 @@ try:
    btn.click()
    state('listening')
    page.wait_for_function("()=>[...CSS.highlights.keys()].some(k=>k.startsWith('dsh-dictation-'))")
+  if '--background' in sys.argv:
+   # Navigate through DSH itself. Test-only hooks never ship in the installed client.
+   seed()
+   other=[page.evaluate('path=>testSessions.create(path)',str(work)) for _ in range(2)]
+   assert len(set([a,*other]))==3
+   def show(sid,background=False):
+    page.evaluate('sid=>testSessions.show(sid)',sid)
+    page.wait_for_timeout(350)
+    btn.wait_for()
+    if background:
+     page.wait_for_function('label=>document.querySelector("#dictation")?.ariaLabel===label',arg=ui['action.background'],timeout=5000)
+     assert page.locator('.ds-voice').get_attribute('aria-busy')=='false'
+     assert not page.locator('[data-dictation-blocked]').count() and not dim()
+   def holds():
+    return page.evaluate('sid=>testSessions.holds(sid)',a)
+   page.evaluate('''()=>{
+    const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    window.tracks=[]
+    navigator.mediaDevices.getUserMedia=async opts=>{
+     const stream=await get(opts)
+     tracks.push(stream.getAudioTracks()[0])
+     return stream
+    }
+   }''')
+   btn.click()
+   if '--local' not in sys.argv:page.locator('.ds-confirm').click()
+   state('listening')
+   page.wait_for_function("()=>CSS.highlights.size>0")
+   assert holds()==1
+   before=len(dim())
+   if native:
+    assert not page.evaluate('document.hidden')
+    window_state('minimized')
+    page.wait_for_timeout(2500)
+    during=len(dim())
+    window_state('normal')
+    page.wait_for_timeout(1600)
+    print('native minimize: characters before/hidden/returned',before,during,len(dim()),flush=True)
+    assert during>before and len(dim())>during
+    tab=page.context.new_page()
+    tab.bring_to_front()
+    page.wait_for_timeout(650)
+    assert page.evaluate('document.hidden')
+    page.bring_to_front()
+    tab.close()
+    assert page.evaluate('!document.hidden')
+   else:
+    # Synthetic visibility notifications only. Native minimize is checked separately.
+    page.evaluate('''()=>{
+     Object.defineProperty(document,'hidden',{configurable:true,value:true})
+     document.dispatchEvent(new Event('visibilitychange'))
+    }''')
+    page.wait_for_timeout(1800)
+    page.evaluate("()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))}")
+   state('listening')
+   assert len(dim())>before
+   for width in (460,1200):
+    page.set_viewport_size({'width':width,'height':800})
+    page.wait_for_timeout(400)
+    state('listening')
+   before=len(dim())
+   show(other[0],True)
+   ed.click(timeout=3500)
+   page.keyboard.insert_text('unrelated')
+   page.keyboard.press('Escape')
+   assert ed.inner_text()=='unrelated'
+   show(other[1],True)
+   assert not ed.inner_text().strip()
+   page.wait_for_timeout(1500)
+   show(a)
+   state('listening')
+   assert len(dim())>before and ed.inner_text()=='前文｜'+dim()+'后文'
+   assert page.evaluate("tracks.length===1 && tracks[0].readyState==='live'")
+   print('visibility, resize, A-B-C-A and continuous capture OK',flush=True)
+   show(other[0],True)
+   ed.focus()
+   page.keyboard.press('Control+Shift+m')
+   state('idle')
+   assert ed.inner_text()=='unrelated' and holds()==1
+   assert page.evaluate("tracks[0].readyState==='ended'")
+   show(a)
+   assert holds()==0 and not dim()
+   if '--local' in sys.argv:
+    assert len(ed.inner_text())>before+5 and not requests
+   else:
+    assert len(requests)==1 and 'unrelated' not in json.dumps(requests)
+    assert ed.inner_text()=='前文｜整理成功。后文'
+    page.locator('.ds-restore').click()
+   final=ed.inner_text()
+   show(other[0])
+   show(a)
+   assert ed.inner_text()==final
+   print('background shortcut, single commit and restore OK',flush=True)
+   if '--local' not in sys.argv:
+    seed()
+    start()
+    show(other[0],True)
+    btn.click()
+    page.locator('#dictation[data-state=polishing]').wait_for()
+    show(a)
+    state('polishing')
+    page.locator('.ds-original').click()
+    state('idle')
+    assert holds()==0 and not dim() and len(requests)==2
+    assert ed.inner_text().startswith('前文｜') and '整理成功。' not in ed.inner_text()
+    print('return while refining, keep original OK',flush=True)
+   seed()
+   start()
+   show(other[1],True)
+   page.evaluate('sid=>testSessions.change(sid)',a)
+   btn.click()
+   state('idle')
+   show(a)
+   assert ed.inner_text()=='changed'
+   # A pending copy must not hide a later, independent restore action.
+   if '--local' not in sys.argv:
+    seed()
+    start()
+    btn.click()
+    state('idle')
+    page.locator('.ds-restore').wait_for(timeout=4000)
+    assert page.locator('.ds-copy').count()==1
+   page.evaluate('()=>{navigator.clipboard.writeText=async text=>{window.copied=text.length}}')
+   page.locator('.ds-copy').click()
+   page.locator('.ds-copy').wait_for(state='detached')
+   assert page.evaluate('()=>window.copied>0')
+   assert holds()==0
+   seed()
+   start()
+   show(other[1],True)
+   page.evaluate('sid=>testSessions.cycleAttachment(sid)',a)
+   btn.click()
+   state('idle')
+   show(a)
+   assert page.locator('.ds-copy').count()==1 and holds()==0
+   page.locator('.ds-copy').click()
+   print('background button and conflicting draft OK',flush=True)
+   seed()
+   start()
+   show(other[1],True)
+   page.evaluate("tracks.at(-1).dispatchEvent(new Event('ended'))")
+   state('idle')
+   show(a)
+   assert len(ed.inner_text())>5 and holds()==0
+   start()
+   if '--local' not in sys.argv:
+    show(other[0],True)
+    ed.click()
+    ed.evaluate("el=>{el.focus();getSelection().selectAllChildren(el)}")
+    page.keyboard.insert_text('fixture-message')
+    page.keyboard.press('Enter')
+    page.wait_for_function("()=>!document.querySelector('[contenteditable=true]')?.innerText.trim()",timeout=6000)
+    for _ in range(100):
+     if any('fixture-message' in json.dumps(body) for body in requests):break
+     page.wait_for_timeout(100)
+    assert any('fixture-message' in json.dumps(body) for body in requests)
+    assert page.evaluate("tracks.at(-1).readyState==='live'") and holds()==1
+    print('B sent to local scripted provider, A still recording',flush=True)
+   page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+   assert page.evaluate("tracks.every(t=>t.readyState==='ended')") and holds()==0
+   assert not errors,errors
+   print('device interruption, page teardown and release OK',flush=True)
+   print('PASS background',len(requests))
+   if native:cdp.send('Browser.close')
+   sys.exit(0)
   page.screenshot(path=lab/'initial.png')
   btn.wait_for(timeout=30000)
   page.wait_for_timeout(800)
@@ -342,6 +552,9 @@ try:
   assert not errors,errors
   print('PASS',len(requests))
 finally:
+ if 'chrome' in globals():
+  try:chrome.wait(timeout=3)
+  except subprocess.TimeoutExpired:chrome.terminate()
  proc.terminate()
  proc.wait(timeout=15)
  server.shutdown()

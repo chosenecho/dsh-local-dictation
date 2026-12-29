@@ -34,10 +34,102 @@ export async function apply(ctx){
  const label=ctx.locale.bind(id)
  const dispose=await ctx.remote.$mount(remote)
  ctx.on('dispose',dispose)
- await ctx.inject(['remote:dictation','slots','shortcuts','modelDirectories'],ctx=>{
+ await ctx.inject(['remote:dictation','slots','shortcuts','modelDirectories','sessions'],ctx=>{
   const name='conversation.input.activity'
   const buttons=new Set()
   let active=null,held=false
+  const waiting=new Map(),copies=new Map(),listeners=new Set()
+  let version=0
+  const subscribe=fn=>{listeners.add(fn);return ()=>listeners.delete(fn)}
+  const publish=()=>{version++;for(const fn of listeners)fn()}
+  function shutdown(){
+   active?.finish(false,'',true)
+   for(const task of waiting.values())task.hold.release()
+   waiting.clear();copies.clear()
+  }
+  window.addEventListener('pagehide',shutdown,true)
+  // Keep the session's input identity through navigation, without keeping its
+  // history connection open. A deleted session can never accept a pending draft.
+  function retain(sid){
+   const ref=ctx.sessions.retain(ctx.sessions.subagentAddress(sid)??sid,{source:id,connection:false})
+   const session=ref.binding.session
+   const off=session.subscribe(()=>{
+    if(!session.getSnapshot().removed)return
+    copies.delete(sid)
+    if(active?.sessionId===sid)active.finish(false,'',true)
+    else if(waiting.delete(sid))hold.release()
+   })
+   const hold={release(){off();ref.release()}}
+   return hold
+  }
+  function recording(sessionId,attachments){
+   const r=new Session(status=>{
+    r.status=status
+    publish()
+   },(message,unmount,recovery)=>{
+    if(active!==r)return
+    active=null
+    r.controls?.abort()
+    if(!unmount&&r.draft?.detached){
+     waiting.set(sessionId,{draft:r.draft,attachments,hold:r.hold,message})
+    }else{
+     r.hold?.release()
+     r.done?.(message,recovery,unmount)
+    }
+    publish()
+   })
+   r.sessionId=sessionId
+   r.status='starting'
+   r.attachments=attachments
+   return r
+  }
+  function selected(view){
+   return view.status==='ready'&&view.routable&&!view.pending?view.current:null
+  }
+  async function run(r,directory,route,ticket,context){
+   const {signal,sessionId}=r
+   const provider=route?.provider??'',model=route?.model??''
+   const snapshot=()=>directory.store.getSnapshot()
+   let issue='error.start'
+   try{
+    let available=!!route,configured=false
+    r.mode=available?'':'mode.unavailable'
+    const off=directory.store.subscribe(()=>{
+     if(signal.aborted)return
+     const next=selected(snapshot())
+     if(!route)return
+     if(next&&(next.model!==model||next.provider!==provider))
+      return r.finish(false,'error.modelChanged')
+     // DSH refreshes its catalog during locale changes. Loading alone does
+     // not revoke a confirmed route. The Host rechecks it before calling.
+     if(snapshot().status==='loading'&&!snapshot().pending)return
+     if(!available||next)return
+     available=false
+     r.mode='mode.unavailable';publish()
+     if(configured)try{r.stream.send({routeAvailable:available})}catch{r.interrupt()}
+    })
+    signal.addEventListener('abort',off,{once:true})
+    const stream=r.stream=ctx.remote.dictation.listen(sessionId,ticket,signal)
+    let sender
+    for await(const e of stream){
+     if(signal.aborted)return
+     if(e.type==='ready'){
+      if(e.protocol!==protocol)throw new DictationError('error.version')
+      stream.send({provider,model,context})
+      configured=true
+      if(route&&!available)stream.send({routeAvailable:false})
+      const audio={send:frame=>stream.send(frame),end:()=>stream.send({audioEnd:true})}
+      sender=audioSender(audio,e.window,signal,()=>r.interrupt('error.lag'))
+      issue='error.micUnavailable'
+      r.listening(await capture(signal,sender.push,msg=>r.interrupt(msg),r.meter))
+      issue='error.interrupted'
+     }else if(e.type==='ack')sender.acknowledge(e.seq)
+     else if(e.type==='error')throw new DictationError(r.stop?'error.interrupted':'error.load')
+     else r.accept(e)
+    }
+    r.interrupt()
+   }catch(e){if(!signal.aborted)handleFailure(r,e,issue)}
+  }
   const key=e=>{
    if(e.key==='Enter'&&held&&e.repeat){e.preventDefault();e.stopImmediatePropagation()}
   }
@@ -46,17 +138,23 @@ export async function apply(ctx){
   window.addEventListener('keyup',release,true)
   window.addEventListener('blur',release)
   ctx.on('dispose',()=>{
+   window.removeEventListener('pagehide',shutdown,true)
+   shutdown()
    window.removeEventListener('keydown',key,true)
    window.removeEventListener('keyup',release,true)
    window.removeEventListener('blur',release)
   })
   function Button({t,sessionId,inputActions,locked,onActiveChange,useInput,useConversation}){
-   const [status,set]=useState('idle')
+   useSyncExternalStore(subscribe,()=>version)
+   const [localStatus,set]=useState('idle')
+   const task=active?.status?active:null
+   const other=task&&task.sessionId!==sessionId
+   const background=other&&!!task.stop
+   const status=task&&(!other||background)?task.status:localStatus
    const [error,notice]=useState('')
    const ref=useRef(null),current=useRef(null)
    const [entry,recover]=useState(null)
    const owner=useRef(null),trigger=useRef(null)
-   const [mode,setMode]=useState('')
    const [setup,prepare]=useState(null)
    const catalog=ctx.shortcuts.catalog
    const shortcut=useSyncExternalStore(fn=>catalog.subscribe(fn),()=>catalog.getSnapshot()).find(c=>c.id==='dictation.toggle')?.keys.join('')
@@ -71,12 +169,115 @@ export async function apply(ctx){
     owner.current?.pending?.controller.abort()
     owner.current=null
    }
+   function bind(r,card,editor){
+    current.current=r
+    r.done=(message,recovery,unmount)=>{
+     current.current=null
+     if(unmount)return
+     if(ref.current?.closest('.ds-voice')?.contains(document.activeElement))editor?.focus({preventScroll:true})
+     if(message==='error.draftChanged'||message==='error.write')keepCopy(r.draft)
+     notice(message);recover(recovery??null)
+    }
+    r.controls=new AbortController()
+    const signal=r.controls.signal
+    const listen=(target,event,fn)=>target.addEventListener(event,fn,{capture:true,signal})
+    const action=ref.current.closest('.ds-voice')
+    // DSH puts the primary send button after the activity slot. Model controls
+    // can also carry aria-busy, so only guard the adjacent primary action.
+    const sendButton=()=>Array.from(card.querySelectorAll('button[aria-busy]')).find(
+      button=>action.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING)
+    let primary
+    function protect(){
+     const next=sendButton()
+     if(primary===next)return
+     primary?.removeAttribute('data-dictation-blocked')
+     primary=next
+     primary?.setAttribute('data-dictation-blocked','')
+    }
+    const observer=new MutationObserver(protect)
+    const toolbar=action.closest('[data-slot]')?.parentElement?.parentElement??card
+    observer.observe(toolbar,{childList:true,subtree:true})
+    protect()
+    signal.addEventListener('abort',()=>{
+     observer.disconnect()
+     primary?.removeAttribute('data-dictation-blocked')
+    },{once:true})
+    listenEscape(signal,card,()=>r.finish(true))
+    listen(window,'keydown',e=>{
+     if(e.isComposing||e.keyCode===229)return
+     if(e.key!=='Enter'||!card.contains(e.target))return
+     if(e.target.closest('button')&&e.target.closest('button')!==sendButton()){
+      if(action.contains(e.target))held=true
+      return
+     }
+     e.preventDefault();e.stopImmediatePropagation();held=true
+     if(r.stop&&!e.repeat)r.stopRecording(stopBudget)
+    })
+    listen(window,'click',e=>{
+     if(sendButton()?.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}
+    })
+    for(const type of ['beforeinput','compositionstart','paste','drop','cut'])listen(editor,type,()=>r.finish())
+   }
+   function keepCopy(draft){
+    const text=draft?.transcript
+    if(!text)return
+    copies.set(sessionId,text)
+    publish()
+   }
+   async function copy(){
+    const text=copies.get(sessionId),mounted=owner.current
+    if(!text)return
+    try{
+     await navigator.clipboard.writeText(text)
+     if(copies.get(sessionId)===text){
+      copies.delete(sessionId)
+      publish()
+      if(owner.current===mounted)notice('notice.copied')
+     }
+    }catch{if(owner.current===mounted)notice('error.copy')}
+   }
+   function reconnect(){
+    const pending=waiting.get(sessionId)
+    const r=active?.sessionId===sessionId?active:null
+    const saved=pending??r
+    if(!saved?.draft?.detached)return
+    const card=ref.current.closest('[data-composer-card]')
+    const editor=card?.querySelector('[contenteditable=true]')
+    const token=owner.current={attachments}
+    const owns=()=>owner.current===token&&ref.current?.closest('[data-composer-card]')===card&&card?.contains(editor)
+    if(pending)waiting.delete(sessionId)
+    try{
+     // DSH replaces this array on every attachment edit, even add-then-remove.
+     if(locked||phase!=='plain'||attachments!==saved.attachments)throw new DictationError('error.draftChanged')
+     const restored=saved.draft.attach(editor,inputActions,owns,value=>{token.pending=value})
+     if(pending){
+      recover(restored??null)
+      notice(pending.message)
+     }else bind(r,card,editor)
+    }catch{
+     if(!pending)r.finish(false,'',true)
+     keepCopy(saved.draft)
+     notice('error.draftChanged')
+    }finally{pending?.hold.release()}
+   }
    useLayoutEffect(()=>{
     const button=ref.current
     buttons.add(button);recover(null)
-    set('idle');notice('');setMode('');prepare(null)
-    return ()=>{releaseOwner();buttons.delete(button);current.current?.finish(false,'',true)}
-   },[sessionId])
+    set('idle');notice('');prepare(null)
+    // Lexical attaches its root in the same React commit as the toolbar.
+    const mount=new AbortController()
+    queueMicrotask(()=>{if(!mount.signal.aborted)reconnect()})
+    return ()=>{
+     mount.abort()
+     const r=current.current
+     current.current=null
+     releaseOwner();buttons.delete(button)
+     if(r?.stop&&!r.signal.aborted){
+      r.controls.abort();r.controls=r.done=null
+      r.draft.detach()
+     }else r?.finish(false,'',true)
+    }
+   },[sessionId,inputActions])
    useLayoutEffect(()=>{
     if(locked||phase!=='plain'||(owner.current&&owner.current.attachments!==attachments)){
      releaseOwner()
@@ -85,7 +286,7 @@ export async function apply(ctx){
     }else{
      if(owner.current?.pending&&owner.current.pending.revision!==revision)releaseOwner()
      const r=current.current
-     if(r?.draft&&!r.draft.valid())r.finish(false,'notice.manual')
+     if(r?.draft&&!r.draft.valid())r.finish(false,'error.draftChanged')
      if(entry&&!entry.valid())recover(null)
     }
    },[locked,phase,revision,attachments,entry])
@@ -160,6 +361,7 @@ export async function apply(ctx){
     }catch{finish(false,'error.download')}
    }
    async function toggle(span=null,temporary=false){
+    if(active?.stop)return active.stopRecording(stopBudget)
     if(current.current)return current.current.stopRecording?.(stopBudget)
     if(locked||phase!=='plain')return
     if(active)return notice('error.otherWindow')
@@ -171,63 +373,18 @@ export async function apply(ctx){
     const token=owner.current={attachments}
     const owns=()=>owner.current===token&&ref.current?.closest('[data-composer-card]')===card&&card?.contains(editor)
     trigger.current=document.activeElement===editor?editor:ref.current
-    const r=new Session(set,(message,unmount,recovery)=>{
-     if(current.current!==r)return
-     active=current.current=null
-     if(!unmount){
-      if(ref.current?.closest('.ds-voice')?.contains(document.activeElement))editor?.focus({preventScroll:true})
-      set('idle');notice(message);setMode('')
-      recover(recovery??null)
-     }
-    })
+    const r=recording(sessionId,attachments)
     const signal=r.signal
     active=current.current=r
-    notice(temporary?'notice.temporary':'');prepare(null);set('starting')
+    r.done=message=>{current.current=null;notice(message)}
+    notice(temporary?'notice.temporary':'');prepare(null);publish()
     let issue='error.editor'
     try{
      if(!desktop&&location.hostname!=='127.0.0.1')throw new DictationError('error.localOnly')
      if(!editor)throw new DictationError('error.editor')
      const insertion=span??inputActions.captureInsertion()
      const draft=r.draft=makeDraft(editor,inputActions,insertion,owns,pending=>{token.pending=pending})
-     const listen=(target,event,fn)=>target.addEventListener(event,fn,{capture:true,signal})
-     listen(window,'pagehide',()=>r.finish())
-     listen(document,'visibilitychange',()=>{if(document.hidden)r.finish()})
-     const action=ref.current.closest('.ds-voice')
-     // DSH puts the primary send button after the activity slot. Model controls
-     // can also carry aria-busy, so only guard the adjacent primary action.
-     const sendButton=()=>Array.from(card.querySelectorAll('button[aria-busy]')).find(
-       button=>action.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING)
-     let primary
-     function protect(){
-      const next=sendButton()
-      if(primary===next)return
-      primary?.removeAttribute('data-dictation-blocked')
-      primary=next
-      primary?.setAttribute('data-dictation-blocked','')
-     }
-     const observer=new MutationObserver(protect)
-     const toolbar=action.closest('[data-slot]')?.parentElement?.parentElement??card
-     observer.observe(toolbar,{childList:true,subtree:true})
-     protect()
-     signal.addEventListener('abort',()=>{
-      observer.disconnect()
-      primary?.removeAttribute('data-dictation-blocked')
-     },{once:true})
-     listenEscape(signal,card,()=>r.finish(true))
-     listen(window,'keydown',e=>{
-      if(e.isComposing||e.keyCode===229)return
-      if(e.key!=='Enter'||!card.contains(e.target))return
-      if(e.target.closest('button')&&e.target.closest('button')!==sendButton()){
-       if(action.contains(e.target))held=true
-       return
-      }
-      e.preventDefault();e.stopImmediatePropagation();held=true
-      if(r.stop&&!e.repeat)r.stopRecording(stopBudget)
-     })
-     listen(window,'click',e=>{
-      if(sendButton()?.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}
-     })
-     for(const type of ['beforeinput','compositionstart','paste','drop','cut'])listen(editor,type,()=>r.finish())
+     bind(r,card,editor)
      issue='error.start'
      if(snapshot().status==='idle')void directory.load().catch(()=>{})
      const res=await local(signal)
@@ -236,11 +393,7 @@ export async function apply(ctx){
      if(!res.ok&&res.status!==428)throw new DictationError('error.start')
      const ticket=await res.text()
      signal.throwIfAborted()
-     function selected(){
-      const view=snapshot()
-      return view.status==='ready'&&view.routable&&!view.pending?view.current:null
-     }
-     const route=selected()
+     const route=selected(snapshot())
      const provider=route?.provider??'',model=route?.model??''
      const destination=route?approvalKey(provider,model):null
      const needsConsent=destination&&!approved(destination)
@@ -254,52 +407,16 @@ export async function apply(ctx){
      if(!draft.valid())throw new DictationError('error.draftChanged')
      if(document.activeElement===ref.current)editor.focus({preventScroll:true})
      const context=(draft.nearby+'\n'+recent(chat)).slice(0,800)
-     let available=!!route,configured=false
-     setMode(available?'':'mode.unavailable')
-     const off=directory.store.subscribe(()=>{
-      if(signal.aborted)return
-      const next=selected()
-      if(!route)return
-      if(next&&(next.model!==model||next.provider!==provider))
-       return r.finish(false,'error.modelChanged')
-      // DSH refreshes its catalog during locale changes. Loading alone does
-      // not revoke a confirmed route. The Host rechecks it before calling.
-      if(snapshot().status==='loading'&&!snapshot().pending)return
-      if(!available||next)return
-      available=false
-      setMode('mode.unavailable')
-      if(configured)try{r.stream.send({routeAvailable:available})}catch{r.interrupt()}
-     })
-     signal.addEventListener('abort',off,{once:true})
-     const stream=r.stream=ctx.remote.dictation.listen(sessionId,ticket,signal)
-     let sender
-     for await(const e of stream){
-      if(signal.aborted)return
-      if(e.type==='ready'){
-       if(e.protocol!==protocol)throw new DictationError('error.version')
-       stream.send({provider,model,context})
-       configured=true
-       if(route&&!available)stream.send({routeAvailable:false})
-       const audio={send:frame=>stream.send(frame),end:()=>stream.send({audioEnd:true})}
-       sender=audioSender(audio,e.window,signal,()=>r.interrupt('error.lag'))
-       issue='error.micUnavailable'
-       r.listening(await capture(signal,sender.push,msg=>r.interrupt(msg),r.meter))
-       issue='error.interrupted'
-      }else if(e.type==='ack')sender.acknowledge(e.seq)
-      else if(e.type==='error')throw new DictationError(r.stop?'error.interrupted':'error.load')
-      else{
-       r.accept(e)
-       if(e.type==='partial')await new Promise(resolve=>setTimeout(resolve,0))
-      }
-     }
-     r.interrupt()
+     r.hold=retain(sessionId)
+     return run(r,directory,route,ticket,context)
     }catch(e){
      if(signal.aborted)return
      handleFailure(r,e,issue)
     }
    }
    return h(Controls,{t,anchor:ref,status,error,toggle:()=>toggle(),dismiss,confirm,setup,onActiveChange,
-     meter:current.current?.meter,mode,restore:entry?restore:null,original:()=>current.current?.useOriginal(),locked:locked||phase!=='plain',shortcut})
+     meter:task?.meter,mode:other?'':task?.mode,restore:entry?restore:null,original:()=>current.current?.useOriginal(),
+     background,polishingAt:task?.polishingAt,copy:copies.has(sessionId)?copy:null,locked:!background&&(locked||phase!=='plain'),shortcut})
   }
   ctx.effect(()=>ctx.slots.inject(name,()=>ctx.slots.register({name,priority:-10,locale:id},Button)))
   ctx.effect(()=>ctx.shortcuts.register({id:'dictation.toggle',aliases,label:()=>label('shortcut.toggle'),regions:['editable','page'],modals:[],

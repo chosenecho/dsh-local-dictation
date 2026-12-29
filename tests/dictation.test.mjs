@@ -53,7 +53,7 @@ function fixture(t){
   }
  }
  const open=span=>makeDraft(editor,actions,span,()=>owner)
- return {editor,node,open,chip,selection,cursor,writes,edit(){rev++},switch(){owner=false}}
+ return {editor,node,open,actions,chip,selection,cursor,writes,edit(){rev++},switch(){owner=false}}
 }
 const raw='改口😀含尾字'
 function finalize(f,text='定稿',reason='polished'){
@@ -260,5 +260,86 @@ test('收尾超时保留可见文字，整理超时保留完整原文，旧流�
   r.accept({type:'commit',rev:2,text:'过期',reason:'polished'})
   assert.equal(f.node.data,polishing?'左'+raw+'右':'左前半右')
   assert.deepEqual(release,polishing?'notice.original':{key:'notice.kept',reason:'error.finishTimeout'})
+ }
+})
+
+function background(t){
+ const f=fixture(t),draft=f.open()
+ const r=new Session(()=>{},()=>{})
+ r.draft=draft
+ r.stream={send(){},dispose(){}}
+ r.listening(()=>{})
+ t.after(()=>r.finish())
+ const attach=()=>draft.attach(f.editor,f.actions,()=>true)
+ const partial=(segment,text,rev)=>r.accept({type:'partial',segment,text,rev})
+ return {...f,draft,r,attach,partial}
+}
+test('后台修订按片段合并，重新挂载只替换一次，之后仍可撤回',t=>{
+ const {draft,r,attach,partial,node,writes}=background(t)
+ partial(0,'改',1)
+ draft.detach()
+ assert.equal(CSS.highlights.size,0)
+ partial(1,'尾字',2)
+ partial(0,'改口😀含',3)
+ partial(0,'过期',2)
+ assert.equal(node.data,'左改右')
+ attach()
+ assert.equal(node.data,'左'+raw+'右')
+ assert.equal(writes.length,2)
+ assert.equal(CSS.highlights.size,1)
+ draft.detach()
+ attach()
+ assert.equal(writes.length,2)
+ partial(1,'新尾字',4)
+ assert.equal(node.data,'左改口😀含新尾字右')
+ r.finish(true)
+ assert.equal(node.data,'左旧右')
+})
+test('首字前离开，后台定稿和恢复原文都只改原选区一次',t=>{
+ const {draft,r,attach,partial,node,writes}=background(t)
+ draft.detach()
+ partial(0,raw,1)
+ r.stopRecording(15000)
+ r.accept({type:'polishing',raw})
+ r.accept({type:'commit',rev:2,text:'整理稿',reason:'polished'})
+ assert.equal(node.data,'左旧右')
+ const restore=attach()
+ assert.equal(node.data,'左整理稿右')
+ assert.deepEqual(writes,[[2,3]])
+ assert.equal(CSS.highlights.size,0)
+ assert.ok(restore.restore())
+ assert.equal(node.data,'左'+raw+'右')
+ assert.ok(!restore.restore())
+})
+test('后台收尾超时、断麦保留已收到的文字，空录不替换选区',t=>{
+ for(const mode of ['timeout','device','empty']){
+  const {draft,r,attach,partial,node}=background(t)
+  draft.detach()
+  if(mode!=='empty')partial(0,raw,1)
+  if(mode==='timeout'){
+   let expire
+   const timer=t.mock.method(globalThis,'setTimeout',fn=>{expire=fn})
+   r.stopRecording(15000)
+   timer.mock.restore()
+   expire()
+  }else if(mode==='device')r.interrupt('error.micDisconnected')
+  else{r.stopRecording(15000);r.accept({type:'done'})}
+  partial(0,'过期',3)
+  attach()
+  assert.equal(node.data,mode==='empty'?'左旧右':'左'+raw+'右')
+ }
+})
+test('草稿版本、身份或内容不符时禁止回填，仍可取回原转写',t=>{
+ for(const change of [f=>f.edit(),f=>f.node.data='左手改右',f=>f.actions={...f.actions}]){
+  const f=background(t)
+  f.draft.detach()
+  f.partial(0,raw,1)
+  f.r.stopRecording(15000)
+  f.r.accept({type:'polishing',raw})
+  f.r.accept({type:'commit',rev:2,text:'整理稿',reason:'polished'})
+  change(f)
+  assert.throws(()=>f.draft.attach(f.editor,f.actions,()=>true),/draftChanged/)
+  assert.equal(f.draft.transcript,raw)
+  assert.equal(f.writes.length,0)
  }
 })

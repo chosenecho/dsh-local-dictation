@@ -44,7 +44,7 @@
   "notice.noSpeech": "Keine Sprache erkannt",
   "notice.original": "Überarbeitung fehlgeschlagen. Originaltext beibehalten.",
   "notice.manual": "Deine Änderungen wurden beibehalten",
-  "notice.kept": "{reason}. Der angezeigte Text wurde beibehalten.",
+  "notice.kept": "{reason}. Bisheriges Transkript beibehalten.",
   "error.download": "Download des Sprachmodells unvollständig",
   "error.otherWindow": "Diktat läuft in einem anderen Fenster",
   "error.editor": "Eingabefeld für das Diktat nicht gefunden",
@@ -76,5 +76,9 @@
   "error.ack": "Ungültige Audio-Empfangsbestätigung",
   "action.restore": "Transkript wiederherstellen",
   "notice.temporary": "Die Zustimmung gilt nur bis zum Neustart.",
-  "notice.readyTemporary": "Modell bereit Die Zustimmung gilt nur bis zum Neustart."
+  "notice.readyTemporary": "Modell bereit Die Zustimmung gilt nur bis zum Neustart.",
+  "action.background": "Diktat in einem anderen Chat. Zum Stoppen klicken",
+  "action.copy": "Transkript kopieren",
+  "notice.copied": "Transkript kopiert",
+  "error.copy": "Kopieren fehlgeschlagen. Erneut versuchen."
 }

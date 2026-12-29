@@ -44,7 +44,7 @@
   "notice.noSpeech": "No speech detected",
   "notice.original": "Editing failed. Original transcript kept.",
   "notice.manual": "Your edits were kept",
-  "notice.kept": "{reason}. Text already shown was kept.",
+  "notice.kept": "{reason}. Received transcript kept.",
   "error.download": "Speech model download incomplete",
   "error.otherWindow": "Dictation is active in another window",
   "error.editor": "Can’t find the dictation field",
@@ -76,5 +76,9 @@
   "error.ack": "Invalid audio acknowledgment",
   "action.restore": "Restore transcript",
   "notice.temporary": "Approval lasts only until you restart.",
-  "notice.readyTemporary": "Model ready. Click the microphone to start dictating. Approval lasts only until you restart."
+  "notice.readyTemporary": "Model ready. Click the microphone to start dictating. Approval lasts only until you restart.",
+  "action.background": "Dictating in another conversation. Click to stop",
+  "action.copy": "Copy transcript",
+  "notice.copied": "Transcript copied",
+  "error.copy": "Could not copy. Try again."
 }

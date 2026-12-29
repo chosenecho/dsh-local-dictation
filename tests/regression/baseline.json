@@ -12,12 +12,16 @@
       "V3 按钮上撤回不抢焦点，键盘回到同一草稿只恢复一次原选区",
       "V3 点击、新选区、移动光标、版本或范围变化、切会话均放弃旧选区",
       "取消麦克风权限等待后，迟到的音轨立即停止",
+      "后台修订按片段合并，重新挂载只替换一次，之后仍可撤回",
+      "后台收尾超时、断麦保留已收到的文字，空录不替换选区",
       "快速定稿后按钮与 Ctrl+Z 各自只恢复一次，保留尾字、引用和前后文字",
       "收尾超时保留可见文字，整理超时保留完整原文，旧流无法再写",
       "无改动和回退不提供恢复，跨引用与跨行选区开麦前拒绝",
       "沿用旧授权，区分接收方，存储不可写时仅本次运行复用",
       "活动区统一报告忙碌状态，窄窗恢复释放普通命令，使用原文从整理起算",
-      "澄清后恢复同文、发送、切会话、锁定和失去范围均不能复用旧恢复"
+      "澄清后恢复同文、发送、切会话、锁定和失去范围均不能复用旧恢复",
+      "草稿版本、身份或内容不符时禁止回填，仍可取回原转写",
+      "首字前离开，后台定稿和恢复原文都只改原选区一次"
     ],
     "tests/locales.test.mjs": [
       "every DSH locale has the same messages and placeholders",
@@ -40,7 +44,7 @@
   },
   "testSources": {
     "tests/audio-sender.test.mjs": "84c7e286ca80fd69fc96560027170a4ab4d46811c00ea089c701d292530e56c2",
-    "tests/dictation.test.mjs": "83f0f520e19ce04b3ba82341622c029bc5ce8def9e65ca38d7c4a140a0495ab0",
+    "tests/dictation.test.mjs": "1fdc914c2c2e3847f79de8fc5f283b800493018f69d578ce46779d782509325e",
     "tests/locales.test.mjs": "c259a9a3d81f87bdeb5289818210bc9486dac722974bf791bd0499d6b520fc06",
     "tests/model-migration.test.mjs": "47a34e525f6b53237a6b8f1fcc1fc82fc423e9c2d31b2c4e01ea2af1ad268774",
     "tests/regression/checks.py": "bb259881850f85c39fd8afa4d68449d0447fe2d2643502c3dc4f0ce3424c1347",

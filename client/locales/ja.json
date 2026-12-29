@@ -44,7 +44,7 @@
   "notice.noSpeech": "音声が検出されませんでした",
   "notice.original": "整形できなかったため、元の文字起こしを残しました",
   "notice.manual": "手動の変更を残しました",
-  "notice.kept": "{reason}。表示済みのテキストは残しました。",
+  "notice.kept": "{reason}。受信済みの文字起こしを保持しました",
   "error.download": "音声認識モデルのダウンロードが完了しませんでした",
   "error.otherWindow": "別のウィンドウで音声入力中です",
   "error.editor": "入力欄が見つかりません",
@@ -76,5 +76,9 @@
   "error.ack": "音声の受信確認が無効です",
   "action.restore": "原文に戻す",
   "notice.temporary": "許可は今回の起動中のみ有効です。",
-  "notice.readyTemporary": "モデルの準備ができました 許可は今回の起動中のみ有効です。"
+  "notice.readyTemporary": "モデルの準備ができました 許可は今回の起動中のみ有効です。",
+  "action.background": "別の会話で音声入力中。クリックして停止",
+  "action.copy": "文字起こしをコピー",
+  "notice.copied": "文字起こしをコピーしました",
+  "error.copy": "コピーできませんでした。再試行してください"
 }

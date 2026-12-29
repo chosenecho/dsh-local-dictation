@@ -28,12 +28,17 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
  let expected=initial,revision=span.draftRev,dirty=false,closed=false
  let length=0,committed=false
  const key='dsh-dictation-'+crypto.randomUUID()
+ // The editor may disappear while the same recording keeps receiving revisions.
+ // Keep the last written length separate from the latest audio transcript.
+ const originalActions=new WeakRef(actions)
+ let result,undoOnReturn=false
+ const transcript=()=>[...parts.keys()].sort((a,b)=>a-b).map(k=>parts.get(k)).join('')
  const style=document.createElement('style')
  style.textContent='::highlight('+key+'){color:color-mix(in srgb,var(--dsw-alias-label-primary,currentColor) 60%,transparent)}'
  document.head.append(style)
  function paint(){
   CSS.highlights.delete(key)
-  if(closed||committed||!length)return
+  if(!editor||closed||committed||!length)return
   const {text,leaves}=projection(editor)
   if(text!==expected)return
   const ranges=[]
@@ -59,14 +64,48 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
   expected=expected.slice(0,from)+text+expected.slice(to)
   revision=actions.captureInsertion().draftRev
  }
+ function unbind(){
+  observer.disconnect()
+  CSS.highlights.delete(key)
+  style.remove()
+  editor=actions=owns=onPending=null
+ }
  return {
+  detach:unbind,
+  get detached(){return !editor},
+  get transcript(){return result?.raw||result?.text||transcript()},
+  attach(nextEditor,nextActions,nextOwns,pending){
+   if(editor||!nextEditor||nextActions!==originalActions.deref())throw new DictationError('error.draftChanged')
+   editor=nextEditor;actions=nextActions;owns=nextOwns;onPending=pending
+   const ended=closed
+   closed=false
+   try{
+    checkRange()
+    if(ended&&undoOnReturn)return this.close(true)
+    if(ended&&result)return this.commitAll(result)
+    if(parts.size){
+     const text=transcript()
+     const oldEnd=dirty?start+length:end
+     if((dirty||text)&&expected.slice(start,oldEnd)!==text)write(text,start,oldEnd)
+     if(text)dirty=true
+     length=text.length
+    }
+    if(!ended){
+     document.head.append(style)
+     observer.observe(editor,{subtree:true,childList:true,characterData:true})
+     paint()
+    }
+   }catch(e){unbind();throw e}
+   finally{if(ended)closed=true}
+  },
   valid(){try{checkRange();return true}catch{return false}},
-  get hasText(){return length>0},
+  get hasText(){return editor?length>0:!!this.transcript},
   nearby:initial.slice(Math.max(0,start-100),start)+'｜'+initial.slice(end,end+100),
   updatePartial({segment,text}){
    if(closed||committed)return
    const prev=parts.get(segment)??''
    if(text===prev)return
+   if(!editor){parts.set(segment,text);return}
    let from=start
    for(const [id,part] of parts)if(id<segment)from+=part.length
    write(text,from,dirty?from+prev.length:end)
@@ -78,6 +117,8 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
   },
   commitAll({text,raw}){
    if(closed||committed)return
+   result={text,raw}
+   if(!editor)return
    const oldEnd=dirty?start+length:end
    if(expected.slice(start,oldEnd)===text)checkRange()
    else write(text,start,oldEnd)
@@ -88,6 +129,7 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
    if(raw&&raw!==text)return recovery(editor,actions,owns,revision,start,text,raw)
   },
   close(undo){
+   if(!editor){closed=true;undoOnReturn=undo;return}
    try{
     if(undo&&dirty)write(original,start,start+length)
     if(undo&&original){

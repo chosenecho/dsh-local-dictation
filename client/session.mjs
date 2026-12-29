@@ -38,6 +38,7 @@ export class Session {
   if(this.signal.aborted||this.decided)return
   if(e.type==='polishing'){
    if(!this.stopping||this.raw)throw new DictationError('error.editState')
+   this.polishingAt=performance.now()
    this.raw=e.raw
    this.render('polishing')
    return
