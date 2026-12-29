@@ -4,7 +4,9 @@
 
 # 一起听写 · Dictate Together
 
-Dictate in DeepSeek Harness (DSH), see the transcript appear locally, and let your conversation model refine it when you stop. You decide when to send the draft.
+Dictate in DeepSeek Harness (DSH) and see the transcript appear locally. When you stop, the model you approve refines the draft. You decide when to send it.
+
+**Dictation cleanup** defaults to the DSH auxiliary model. Choose the primary model or a specific model under **Plugins → Dictate Together → Settings**. Check the recipient before recording: it may differ from your chat provider. Changes to cleanup settings during recording apply to the next recording.
 
 [Try Together](https://github.com/ChosenEcho/try-together) · [Data and privacy (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [FAQ](#faq) · [Report an issue](https://github.com/ChosenEcho/try-together/issues/new/choose) · [简体中文](README.md)
 
@@ -47,7 +49,7 @@ If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` 
 ## Data and privacy
 
 - **Audio stays on your device.** The plugin saves no recordings and logs neither transcripts nor context. DSH manages the draft.
-- **Cloud refinement sends text.** With your approval, once you stop and transcription finishes, the current conversation model receives the full transcript, an editing prompt and context. Context comes from the draft around the cursor and recent visible exchanges in this conversation at the start of dictation, up to 800 UTF-16 code units combined. Remote providers may charge for usage. Even before you send the chat message, `Esc`, **Use transcript** and **Restore transcript** cannot retract text already sent to the model.
+- **Cloud refinement sends text.** With your approval, once you stop and transcription finishes, the approved provider and model for this round receive the full transcript, an editing prompt and context. Context comes from the draft around the cursor and recent visible exchanges in this conversation at the start of dictation, up to 800 UTF-16 code units combined. Remote providers may charge for usage. Even before you send the chat message, `Esc`, **Use transcript** and **Restore transcript** cannot retract text already sent to the model.
 - **Microphone permission and refinement approval are separate.** The plugin remembers each approved provider and model pair in DSH site storage (`localStorage`) across conversations and restarts. New pairs require approval. If storage is unavailable, approval lasts only for this run. When combined with a download, approval is saved only after verification succeeds.
 
 <a id="model-and-resources"></a>
@@ -68,7 +70,7 @@ The separate cache and site approvals may remain. If you no longer need the mode
 
 **Why did I get only a transcript? Can I work offline?**
 
-Once downloaded, the speech model works offline. If no conversation model is available at the start, this round stays local and the plugin won't submit it later. A timeout or incomplete response leaves the transcript intact without switching services. For offline refinement, first select a conversation model that runs locally without internet access.
+Once downloaded, the speech model works offline. If no cleanup route is available at the start, this round stays local and the plugin won't submit it later. A timeout or incomplete response leaves the transcript intact without switching services. For offline refinement, first select a model that runs locally without internet access under Plugins → Dictate Together → Settings.
 
 **Why am I prompted to download again after an update?**
 
