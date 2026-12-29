@@ -70,7 +70,7 @@
     "tests/dictation.test.mjs": "af987efc09bb5132ad3c379919c1ee99a40302598b007cfdaaa827cee6f1c9b8",
     "tests/locales.test.mjs": "d5f228452d755925935dcc47f0223496e590ae0e0ef7efecc08965149e7cb3a9",
     "tests/model-migration.test.mjs": "47a34e525f6b53237a6b8f1fcc1fc82fc423e9c2d31b2c4e01ea2af1ad268774",
-    "tests/regression/checks.py": "49f6e4a39e46cb98c1f81e4e212f8f67d2c8d5a0ee627a6fe13519780b9330db",
+    "tests/regression/checks.py": "6915a36587082fd2bfc529f321e12a5987866910bb2c4075c1d9117cea7b635b",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
     "tests/regression/entry.mjs": "5f0858f8ea2d6c14350bfecbf774cf09b674eef31e4b8e60f3367f14cd6e130f",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
