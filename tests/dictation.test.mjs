@@ -92,8 +92,8 @@ test('快速定稿后按钮与 Ctrl+Z 各自只恢复一次，保留尾字、引
  }
 })
 test('澄清后恢复同文、发送、切会话、锁定和失去范围均不能复用旧恢复',t=>{
- for(const invalidate of [f=>{f.edit();f.edit()},f=>f.switch(),f=>f.editor.isContentEditable=false,
-  f=>f.editor.isConnected=false,f=>f.node.data='左手改右']){
+  for(const invalidate of [f=>{f.edit();f.edit()},f=>f.switch(),f=>f.editor.isContentEditable=false,
+   f=>f.editor.isConnected=false,f=>f.node.data='左手改右',f=>{f.node.data='';f.edit()}]){
   const f=fixture(t)
   const entry=finalize(f)
   invalidate(f)
@@ -102,12 +102,43 @@ test('澄清后恢复同文、发送、切会话、锁定和失去范围均不�
  }
 })
 test('无改动和回退不提供恢复，跨引用与跨行选区开麦前拒绝',t=>{
- for(const reason of ['polished','fallback','original'])assert.equal(finalize(fixture(t),raw,reason),undefined)
- const f=fixture(t)
- assert.throws(()=>f.open({start:0,end:1,draftRev:0}),/selection/)
- f.node.data='左\n右'
- assert.throws(()=>f.open(),/selection/)
- assert.equal(f.writes.length,0)
+  for(const reason of ['polished','fallback','original'])assert.equal(finalize(fixture(t),raw,reason),undefined)
+  const f=fixture(t)
+  assert.throws(()=>f.open({start:2,end:2,draftRev:1}),/draftRestart/)
+  assert.equal(CSS.highlights.size,0)
+  assert.throws(()=>f.open({start:0,end:1,draftRev:0}),/selection/)
+  f.node.data='左\n右'
+  assert.throws(()=>f.open(),/selection/)
+  assert.equal(CSS.highlights.size,0)
+  assert.equal(f.writes.length,0)
+})
+test('原选区只在首批有效文字到达时替换一次，空光标插入不清除相邻文字',async t=>{
+  const f=fixture(t)
+  const selected=f.open()
+  selected.updatePartial({segment:0,text:''})
+  assert.equal(f.node.data,'左旧右')
+  assert.equal(f.writes.length,0)
+  assert.equal(CSS.highlights.size,0)
+  selected.updatePartial({segment:0,text:'改'})
+  assert.equal(f.node.data,'左改右')
+  assert.deepEqual(f.writes,[[2,3]])
+  assert.equal(CSS.highlights.size,1)
+  selected.updatePartial({segment:1,text:'尾'})
+  assert.equal(f.node.data,'左改尾右')
+  assert.deepEqual(f.writes,[[2,3],[3,3]])
+  selected.close(true)
+  await Promise.resolve()
+  assert.equal(f.node.data,'左旧右')
+  assert.deepEqual(f.selection.at(-1),[f.node,1,f.node,2])
+  const g=fixture(t)
+  const inserted=g.open({start:2,end:2,draftRev:0})
+  inserted.updatePartial({segment:0,text:'新'})
+  assert.equal(g.node.data,'左新旧右')
+  assert.deepEqual(g.writes,[[2,2]])
+  assert.equal(CSS.highlights.size,1)
+  inserted.close(true)
+  assert.equal(g.node.data,'左旧右')
+  assert.deepEqual(g.writes,[[2,2],[2,3]])
 })
 test('Esc 只撤回听写范围并恢复原选区，手改后拒绝写入',async t=>{
  const f=fixture(t),draft=f.open()
@@ -221,10 +252,13 @@ test('活动区统一报告忙碌状态，窄窗恢复释放普通命令，使�
  const anchor={current:{closest(){return {}}}}
  const onActiveChange=v=>expanded=v
  let lastView
- function render(status,restore=null,extra={}){
+ function renderView(status,restore=null,extra={}){
   cursor=0
   if(timeout&&now>=timeout.at){timeout.fn();timeout=null}
-  const view=module.exports.Controls({status,t:k=>k,anchor,restore,onActiveChange,...extra})
+  return module.exports.Controls({status,t:k=>k,anchor,restore,onActiveChange,...extra})
+ }
+ function render(status,restore=null,extra={}){
+  const view=renderView(status,restore,extra)
   lastView=view
   assert.equal(view.props['aria-busy'],!extra.background&&['starting','listening','draining','polishing'].includes(status))
   return view.children.filter(c=>c?.type==='button').map(c=>c.children[0])
@@ -264,6 +298,15 @@ test('活动区统一报告忙碌状态，窄窗恢复释放普通命令，使�
  assert.equal(lastView.props['aria-busy'],false)
  const idle=render('idle',()=>{}, {copy:()=>{}})
  assert.ok(idle.includes('action.copy')&&idle.includes('action.restore'))
+ const bg=renderView('listening',null,{background:true,shortcut:'Ctrl+M'})
+ assert.equal(bg.props['aria-busy'],false)
+ assert.equal(bg.children.find(c=>c?.type==='button'&&c.props.id==='dictation').props['aria-label'],'action.background')
+ assert.ok(!bg.children.some(c=>c?.type==='button'&&c.props.className==='ds-original'))
+ render('polishing',null,{background:true})
+ now+=2001
+ const backgroundPolishing=renderView('polishing',null,{background:true})
+ assert.equal(backgroundPolishing.props['aria-busy'],false)
+ assert.ok(!backgroundPolishing.children.some(c=>c?.type==='button'&&c.props.className==='ds-original'))
 })
 
 test('收尾超时保留可见文字，整理超时保留完整原文，旧流无法再写',t=>{
@@ -289,14 +332,15 @@ test('收尾超时保留可见文字，整理超时保留完整原文，旧流�
 
 function background(t){
  const f=fixture(t),draft=f.open()
- const r=new Session(()=>{},()=>{})
- r.draft=draft
- r.stream={send(){},dispose(){}}
- r.listening(()=>{})
- t.after(()=>r.finish())
- const attach=()=>draft.attach(f.editor,f.actions,()=>true)
- const partial=(segment,text,rev)=>r.accept({type:'partial',segment,text,rev})
- return {...f,draft,r,attach,partial}
+ const events=[],releases=[]
+ const r=new Session(s=>events.push(s),(message,unmount,recovery)=>{releases.push({message,unmount,recovery});events.push('released')})
+  r.draft=draft
+  r.stream={send(){},dispose(){}}
+  r.listening(()=>{})
+  t.after(()=>r.finish())
+  const attach=()=>draft.attach(f.editor,f.actions,()=>true)
+  const partial=(segment,text,rev)=>r.accept({type:'partial',segment,text,rev})
+  return {...f,draft,r,attach,partial,events,releases}
 }
 test('后台修订按片段合并，重新挂载只替换一次，之后仍可撤回',t=>{
  const {draft,r,attach,partial,node,writes}=background(t)
@@ -357,25 +401,31 @@ test('首字前离开再返回时仍在录音，仅在返回后按原选区写�
  r.finish()
  assert.equal(CSS.highlights.size,0)
 })
-test('后台收尾超时、断麦保留已收到的文字，空录不替换选区',t=>{
- for(const mode of ['timeout','device','empty']){
-  const {draft,r,attach,partial,node,writes}=background(t)
-  draft.detach()
-  if(mode!=='empty')partial(0,raw,1)
-  if(mode==='timeout'){
-   let expire
-   const timer=t.mock.method(globalThis,'setTimeout',fn=>{expire=fn})
-   r.stopRecording(15000)
-   timer.mock.restore()
-   expire()
-  }else if(mode==='device')r.interrupt('error.micDisconnected')
-  else{r.stopRecording(15000);r.accept({type:'done'})}
+test('后台收尾超时、断麦保留已收到的文字，空录不替换选区',async t=>{
+  for(const mode of ['timeout','device','empty']){
+   const {draft,r,attach,partial,node,releases,selection,writes}=background(t)
+   draft.detach()
+   if(mode!=='empty')partial(0,raw,1)
+   if(mode==='timeout'){
+    let expire
+    const timer=t.mock.method(globalThis,'setTimeout',fn=>{expire=fn})
+    r.stopRecording(15000)
+    timer.mock.restore()
+    expire()
+   }else if(mode==='device')r.interrupt('error.micDisconnected')
+   else{r.stopRecording(15000);r.accept({type:'done'})}
   assert.equal(draft.transcript,mode==='empty'?'':raw)
-  partial(0,'过期',3)
-  attach()
-  assert.equal(node.data,mode==='empty'?'左旧右':'左'+raw+'右')
+   partial(0,'过期',3)
+   attach()
+   await Promise.resolve()
+   assert.equal(node.data,mode==='empty'?'左旧右':'左'+raw+'右')
   assert.equal(writes.length,mode==='empty'?0:1)
- }
+   const expectedNotice=mode==='empty'?'notice.noSpeech'
+    :{key:'notice.kept',reason:mode==='timeout'?'error.finishTimeout':'error.micDisconnected'}
+   assert.deepEqual(releases.at(-1).message,expectedNotice)
+   if(mode==='empty')assert.deepEqual(selection.at(-1),[node,1,node,2])
+   else assert.equal(selection.length,0)
+  }
 })
 test('首批或修订拒写时最新修订仍可供复制，写入长度只随成功写回更新',t=>{
  const f=fixture(t)
@@ -418,18 +468,50 @@ test('首批或修订拒写时最新修订仍可供复制，写入长度只随�
  assert.equal([...CSS.highlights.values()][0][0].b,1+'首批修订更新尾字!'.length)
 })
 test('草稿版本、身份或内容不符时禁止回填，仍可取回原转写',t=>{
- for(const change of [f=>f.edit(),f=>f.node.data='左手改右',f=>f.actions={...f.actions}]){
-  const f=background(t)
-  f.draft.detach()
-  f.partial(0,raw,1)
+  for(const [expected,change] of [['左旧右',f=>f.edit()],['左手改右',f=>f.node.data='左手改右'],['左旧右',f=>f.actions={...f.actions}]]){
+   const f=background(t)
+   f.draft.detach()
+   f.partial(0,raw,1)
   f.r.stopRecording(15000)
   f.r.accept({type:'polishing',raw})
   f.r.accept({type:'commit',rev:2,text:'整理稿',reason:'polished'})
-  change(f)
-  assert.throws(()=>f.draft.attach(f.editor,f.actions,()=>true),/draftChanged/)
-  assert.equal(f.draft.transcript,raw)
-  assert.equal(f.writes.length,0)
- }
+   change(f)
+   assert.throws(()=>f.draft.attach(f.editor,f.actions,()=>true),/draftChanged/)
+   assert.equal(f.draft.transcript,raw)
+   assert.equal(f.node.data,expected)
+   assert.equal(f.writes.length,0)
+   assert.equal(CSS.highlights.size,0)
+   assert.equal(f.draft.detached,true)
+  }
+})
+test('后台取消后返回只恢复原选区一次，迟到结果与空录不写草稿',async t=>{
+ const {draft,r,node,partial,attach,selection,writes,releases}=background(t)
+ partial(0,raw,1)
+ assert.equal(node.data,'左'+raw+'右')
+ draft.detach()
+ r.finish(true)
+ assert.equal(node.data,'左'+raw+'右')
+ assert.equal(writes.length,1)
+ attach()
+ await Promise.resolve()
+ assert.equal(node.data,'左旧右')
+ assert.equal(writes.length,2)
+ assert.deepEqual(selection.at(-1),[node,1,node,2])
+ assert.equal(selection.length,1)
+ assert.equal(releases.at(-1).message,'')
+ draft.updatePartial({segment:0,text:'迟到'})
+ r.accept({type:'partial',rev:99,text:'迟到'})
+ assert.equal(node.data,'左旧右')
+ assert.equal(writes.length,2)
+ const again=background(t)
+ again.draft.detach()
+ again.r.stopRecording(15000)
+ again.r.accept({type:'done'})
+ again.attach()
+ await Promise.resolve()
+ assert.equal(again.node.data,'左旧右')
+ assert.deepEqual(again.selection.at(-1),[again.node,1,again.node,2])
+ assert.equal(again.releases.at(-1).message,'notice.noSpeech')
 })
 test('删除会话清理已释放引用的复制转写，并终止录音与待回填状态',()=>{
  const copies=new Map([['a','原转写'],['b','其他会话']])

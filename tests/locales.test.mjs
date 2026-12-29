@@ -57,9 +57,11 @@ test('only known errors select a specific message, independent of error text',()
  const session={finish:(undo,key)=>calls.push(key),interrupt:()=>calls.push('interrupt')}
  for(const msg of ['内部错误','Unknown error','error.write'])handleFailure(session,Error(msg),'error.start')
  handleFailure(session,new DOMException('denied','NotAllowedError'),'error.start')
+ handleFailure(session,Object.assign(new Error('x'),{name:'NotReadableError'}),'error.start')
+ handleFailure(session,{name:'NotFoundError'},'error.start')
  session.stop=()=>{}
  handleFailure(session,new DictationError('error.draftChanged'),'error.start')
  handleFailure(session,new DictationError('error.interrupted'),'error.start')
  handleFailure(session,Error('内部错误'),'error.start')
- assert.deepEqual(calls,['error.start','error.start','error.start','error.micDenied','error.draftChanged','interrupt','interrupt'])
+ assert.deepEqual(calls,['error.start','error.start','error.start','error.micDenied','error.micUnavailable','error.micMissing','error.draftChanged','interrupt','interrupt'])
 })
