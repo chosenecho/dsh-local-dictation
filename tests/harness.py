@@ -1,6 +1,7 @@
 """Run a disposable DSH Web profile with actual X-ASR and a scripted local LLM."""
 from pathlib import Path
 import json, os, shutil, socket, subprocess, sys, tempfile, threading, time
+from urllib.parse import quote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 
@@ -59,7 +60,8 @@ route=dict(displayName='Lab',apiKeyEnv='TEST_KEY',api='openai-completions',baseU
            models=[dict(id='lab-only',name='Lab',contextWindow=65536+131072,maxTokens=131072)])
 patch=[dict(id='ui-settings-general',config=dict(welcomeNoticeVersion='2026-09-28.1')),dict(id='working-directory',config=dict(defaultDirectory=str(work)))]
 if '--local' not in sys.argv:
- patch.extend([dict(id='llm-pi-ai',config=dict(providers={'lab':route})),dict(id='agent-default-model',config=dict(provider='lab',model='lab-only'))])
+ chat={**route,'models':[{**route['models'][0],'id':'chat-only'}]}
+ patch.extend([dict(id='llm-pi-ai',config=dict(providers={'lab':route,'conversation':chat})),dict(id='agent-default-model',config=dict(provider='conversation',model='chat-only')),dict(id='auxiliary-model',config=dict(model=dict(provider='lab',model='lab-only')))])
 pkg={'name':'voice-lab','private':True,'dependencies':{'dsh-voice-input-together':json.loads((plugin/'package.json').read_bytes())['version']},'dsh':{'profile':{'bundles':['@deepseek-ai/dsh-base','@deepseek-ai/dsh-web-app','dsh-voice-input-together']}}}
 for name,data in [('package.json',pkg),('cordis.yml',[]),('cordis.patch.yml',patch)]:
  (profile/name).write_text(json.dumps(data),'utf8')
@@ -86,6 +88,8 @@ try:
   page.goto(next(x.split('dsh web: ')[1] for x in log.read_text().splitlines() if 'dsh web:' in x))
   page.wait_for_function("()=>window.addTestWorkspace!==undefined",timeout=35000)
   page.wait_for_timeout(2200)
+  intro=page.get_by_role('dialog',name='Get started' if language=='en' else '开始使用')
+  if intro.count():page.keyboard.press('Escape')
   if not page.locator('#dictation').count():
    if not page.get_by_text('work',exact=True).count():
     page.evaluate('p=>window.addTestWorkspace(p)',str(work))
@@ -94,8 +98,7 @@ try:
     page.get_by_label('New session in work' if language=='en' else '在“work”中新建会话',exact=True).first.click(timeout=12000)
   page.locator('#dictation').wait_for(timeout=35000)
   page.wait_for_timeout(1200)
-  intro=page.get_by_role('dialog',name='Get started' if language=='en' else '开始使用')
-  if intro.count():intro.get_by_role('button').first.click()
+  if intro.count():page.keyboard.press('Escape')
   ed=page.locator('[contenteditable=true]:visible').last
   btn=page.locator('#dictation')
   card=page.locator('[data-composer-card]').last
@@ -211,6 +214,7 @@ try:
     btn.click()
     state('idle')
     assert len(requests)==n and not dim()
+    assert all(req['model']=='lab-only' for req in requests)
     body=requests[-1]['messages'][-1]['content']
     transcript=json.loads(body if isinstance(body,str) else body[0]['text'])['本次转写']
     expected='整理成功。' if n!=3 else transcript
@@ -268,7 +272,7 @@ try:
   page.reload()
   btn.wait_for(timeout=35000)
   page.wait_for_timeout(1500)
-  if intro.count():intro.get_by_role('button').first.click()
+  if intro.count():page.keyboard.press('Escape')
   seed()
   start()
   assert not panel.count()
@@ -288,11 +292,12 @@ try:
   if '--languages' in sys.argv:
    for lang in languages:
     switch(lang)
-    page.route('**/dictation/local',lambda route:route.fulfill(status=409),times=1)
+    page.route('**/dictation/local?sessionId=*',lambda route:route.fulfill(status=409),times=1)
     btn.click()
     page.get_by_text(messages(lang)['error.busy'],exact=True).wait_for(timeout=5000)
   page.evaluate("key=>localStorage.removeItem(key)",approval)
-  page.route('**/dictation/local',lambda route:route.fulfill(status=428,body='615000000'),times=1)
+  target={} if '--local' in sys.argv else {'X-Dictation-Route':quote(json.dumps(dict(provider='lab',model='lab-only')))}
+  page.route('**/dictation/local?sessionId=*',lambda route:route.fulfill(status=428,headers=target,body='615000000'),times=1)
   btn.click()
   install=page.get_by_text(ui['action.download'] if '--local' in sys.argv else ui['action.downloadEdit'],exact=True)
   install.wait_for()
@@ -330,7 +335,7 @@ try:
   page.get_by_text(ui['action.cancel'],exact=True).click()
   state('idle')
   assert not remembered()
-  page.route('**/dictation/local',lambda route:route.fulfill(status=428,headers={'X-Dictation-Resume':'1'},body='300000000'),times=1)
+  page.route('**/dictation/local?sessionId=*',lambda route:route.fulfill(status=428,headers={**target,'X-Dictation-Resume':'1'},body='300000000'),times=1)
   btn.click()
   resume=page.get_by_text(ui['action.resume'] if '--local' in sys.argv else ui['action.resumeEdit'],exact=True)
   resume.wait_for()
@@ -340,6 +345,11 @@ try:
   state('idle')
   assert remembered()==(None if '--local' in sys.argv else '1')
   assert not errors,errors
+  if '--local' in sys.argv:assert not requests
+  else:assert requests and all(req['model']=='lab-only' for req in requests)
+  (lab/'web-result.json').write_text(json.dumps(dict(
+   requests=len(requests),models=sorted(set(req['model'] for req in requests)),
+   locales=languages if '--languages' in sys.argv else [language])),encoding='utf8')
   print('PASS',len(requests))
 finally:
  proc.terminate()

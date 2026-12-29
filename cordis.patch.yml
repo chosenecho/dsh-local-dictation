@@ -1,3 +1,7 @@
 - insert:
     - id: dsh-voice-input-together
       name: dsh-voice-input-together
+    - id: auxiliary-model-together-dictation-cleanup
+      name: '@deepseek-ai/dsh-auxiliary-model/slot'
+      config:
+        model: auxiliary

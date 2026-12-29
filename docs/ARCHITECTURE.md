@@ -4,7 +4,7 @@
 
 插件通过 DSH 的输入框插槽、双向流和现有模型服务完成听写。客户端采集麦克风音频并持有草稿写入权，位于同一台设备的 Host 管理识别会话和文本请求，独立进程运行 X-ASR。宿主本体无需修改。
 
-当前使用协议 v5。下文记录宿主接口、消息顺序和[听写交互架构](#听写交互架构)。客户端与 Host 必须一起升级。
+当前使用协议 v6。下文记录宿主接口、消息顺序和[听写交互架构](#听写交互架构)。客户端与 Host 必须一起升级。
 
 ## 已采纳的架构决策
 
@@ -12,9 +12,23 @@
 | --- | --- | --- |
 | ADR-0001 | `inputActions.insertText` 局部替换，CSS Highlight 标记整段 | 保留原生编辑、引用和换行。临时样式不写入草稿。整理后可一次恢复，其他撤销交给宿主 |
 | ADR-0002 | X-ASR-zh-en 160 ms，原始 FP32，CPU 单线程，贪心解码，自适应收尾 | 量化改变了部分样本的文字。单线程可实时运行，按尾部静音决定补帧能减少计算并保护尾字 |
-| ADR-0003 | 停止并排空识别后，复用当前会话模型，以一条英文提示词整理全文 | 后文可以更正前文。完整语境交给模型判断，避免分句请求、手工词表和规则校验 |
+| ADR-0003 | 停止并排空识别后，由开麦前绑定的整理模型用一条英文提示词整理全文 | 后文可以更正前文。完整语境交给模型判断，避免分句请求、手工词表和规则校验 |
 | ADR-0004 | 同机 Host 异步预热，常驻一个识别进程，每轮新建解码流和 VAD | 避免反复加载权重，隔离每轮音频。预热、故障恢复与开麦分开 |
 | ADR-0005 | 通过 DSH 的 `locale` 服务翻译插件界面 | 宿主管理语言偏好与回退。客户端按状态和错误标识处理听写，切换语言无需重建会话 |
+
+## 听写整理接入（协议 v6）
+
+[整理请求](../host/cleanup.ts) 分别绑定原会话 `primary` 与实际整理 `route`。客户端与 Host 共用[协议](../contract.ts)，版本不匹配时不发送文字。
+
+1. **声明任务。** 在 DSH `0.4.0-rc.1` 通过 `@deepseek-ai/dsh-auxiliary-model` 的 `AuxiliaryModel.bindSlot` 声明 `together-dictation-cleanup`（听写整理），默认 `auxiliary`、`lowest`。在 `cordis.patch.yml` 用 `@deepseek-ai/dsh-auxiliary-model/slot` 注册 `auxiliary-model-together-dictation-cleanup` 行，由宿主管理单项覆盖。
+2. **先选模，再授权。** Host 在开麦前以启动会话主模型调用 `slot.resolve(primary, signal)`，只解析设置和目录，不传口述或语境。自动候选都未列出时可选主模型；目录查询报错不等于候选缺失。缺少本地识别模型时，428 响应以 `X-Dictation-Route` 返回可用的提供方和模型，供[合并授权](UI.md#整理接收方)使用，不签发票据。下次启动再次核对接收方，旧确认不得用于新组合。
+3. **分别核对。** Host 在本轮内存中保存原会话 ID 与主模型供会话校验，另存实际整理 `route` 和 `configure` 供请求使用。客户端的确认必须与 Host 绑定的实际接收方匹配。不得用客户端传入的任意模型替换 Host 选择，也不得把整理模型和主模型不同误判为用户切换了会话模型。
+4. **停止后调用。** 沿用本地排空、空录、取消和单次定稿流程。请求前复核原会话、授权和已绑定的接收方。将该 `route` 与原输出上限合并，连同 `signal`、`configure` 传给 `ctx.llm.prepareCall`。不重新选模，保留现有超时、完整正文校验与写回前复核。路由失效或调用失败只保留转写，结束后释放本轮状态。
+
+5. **本轮无法确定接收方。** 选模超时、目录查询失败或目标未列出时，Host 在 `ready` 不返回 `route`，本轮仍允许本机识别，但不提交整理请求，恢复后不补发。若已知 `primary`，客户端仍据此监听原会话主模型变化。
+6. **接收方失效。** Host 监听 `llm/adapters-updated` 和目标提供方的 `llm/models-updated`，复查已绑定组合。注销或目录确认失效时，本轮停止整理，通知客户端 `unavailable`，保留本机识别。主模型选择尚未确认、调节推理等级、切换失败或界面刷新均不作废独立的整理接收方。
+
+协议不扩大数据范围：只有文字整理请求使用转写全文、固定提示词和至多 800 个 UTF-16 代码单元的参考语境。日志不记录音频、转写、语境、凭据或票据。以下接口与消息顺序描述当前 v6。
 
 ## DSH 接口
 
@@ -24,19 +38,19 @@
 | [客户端](../client/dictation.ts) · [控件](../client/controls.ts) | `slots.register` 向 `conversation.input.activity` 单槽注册，优先级 −10。`shortcuts.register` 注册 `dictation.toggle`。用 `useInput`、`locked` 判断输入状态 |
 | [草稿](../client/draft.ts) | `captureInsertion()` 捕获范围和 `draftRev`。`insertText` 写入前核对版本和预期内容，DOM Range 只负责显示 |
 | [共享协议](../contract.ts) · [Host](../host/session.ts) | `remote.$mount` 对接 `TypertRemoteService`。`dictation/listen` 绑定会话资源，`sessionQuery.observeSession` 确认会话 |
-| [文本整理](../host/cleanup.ts) | 客户端从 `modelDirectories` 读取当前选择。Host 用活动 Agent 或会话投影复核，通过 `llm.prepareCall` 发起辅助请求，不创建会话回合 |
+| [文本整理](../host/cleanup.ts) | 客户端只接收 Host 在 `ready` 返回的实际 `route`。Host 绑定任务槽、原始会话 `primary` 与整理 `route / configure`，用 `llm.prepareCall` 发起辅助请求，不创建会话回合 |
 
 ### 界面语言
 
 [运行时字典](../client/locales/index.ts)随客户端打包，在插件 ID 下用 `ctx.locale.register` 注册。输入框插槽声明 `locale`，组件通过插槽提供的 `t` 渲染。快捷键用 `ctx.locale.bind` 动态取名称，搜索别名涵盖八种语言。语言切换由宿主通知，无需插件单独保存偏好。
 
-[会话控制器](../client/session.mjs)传递消息键，中断时可附带原因键。[客户端错误](../client/errors.mjs)按类型分派。未知异常使用当前阶段的提示，不向界面直接转发异常正文。语音模型、整理提示词、授权范围及协议 v5 均与界面语言无关。
+[会话控制器](../client/session.mjs)传递消息键，中断时可附带原因键。[客户端错误](../client/errors.mjs)按类型分派。未知异常使用当前阶段的提示，不向界面直接转发异常正文。语音模型、整理提示词、授权范围及协议 v6 均与界面语言无关。
 
 [插件市场元数据](../locale/)使用新包名对应的八语言名称。[独立索引](../index.json) 的索引标题采用系列名称，已发布条目保留原包名、标题、版本和提交。发布新包前不得复用旧提交冒充新包。中文详情使用 README.md，其他语言使用 README.en.md。
 
 ### 本机与权限
 
-`POST /dictation/local` 复用宿主 HTTP 服务，只检查模型、处理用户确认的下载或签发一次性票据。校验本机回环地址、Host、来源和 owner，拒绝转发。桌面端由宿主检查渲染器来源并注入凭据，隔离 Web 要求同源。双向流在同一 Host 核销票据并复核身份。音频不经过下载接口。
+`POST /dictation/local` 复用宿主 HTTP 服务，只检查模型、处理用户确认的下载或签发一次性票据。校验本机回环地址、Host、来源和 owner，拒绝转发。桌面端由宿主检查渲染器来源并注入凭据，隔离 Web 要求同源。双向流在同一 Host 核销票据并复核身份。音频不经过下载接口。缺少本机模型返回 428 时，正文仍是字节数；带 `sessionId` 查询参数时附加 `X-Dictation-Route`（`encodeURIComponent` 的 JSON），面板据此显示实际接收方，不调用双向流。
 
 [模型准备](../host/setup.ts) 按[固定清单](../host/model.json)续传到 `.part`，校验后改名。[常驻管理](../host/resident.mjs) 共享加载任务。每个 Host 同时只接纳一轮听写。取消只释放本轮状态，等重置确认再开放下一轮。已加载进程崩溃时允许有限恢复，停用插件时销毁进程。
 
@@ -44,13 +58,13 @@
 
 ## 一次听写的消息顺序
 
-协议字段和时间常量以 [contract.ts](../contract.ts) 为准。下表描述 v5 的处理顺序。
+协议字段和时间常量以 [contract.ts](../contract.ts) 为准。下表描述 v6 的处理顺序。
 
 | 阶段 | 客户端与 Host 的约定 |
 | --- | --- |
-| 建立 | Host 返回 `ready`。客户端检查协议版本和发送窗口，先发 `provider / model / context`，再开始采集 |
+| 建立 | Host 解析任务并返回 `ready`，附可用的 `primary` 和 `route`。客户端先检查协议版本与授权，确认后发送 `provider / model / context`，没有整理接收方时三项置空，再开始采集 |
 | 实时识别 | [采集](../client/capture.ts) → [发送队列](../client/audio-sender.mjs) → Typert → [本机 worker](../host/worker.mjs) → [识别器](../host/asr.mjs)。上行 `seq / pcm`，下行累计 `ack` 和变化的 `partial` |
-| 主动停止 | 客户端关麦，发送 `stoppingAt`，交付尾帧并排空待发队列，随后发送 `audioEnd`。控制通道保持开放，仍可通知 `routeAvailable` 变化 |
+| 主动停止 | 客户端关麦，发送 `stoppingAt`，交付尾帧并排空待发队列，随后发送 `audioEnd`。控制通道保持开放，仍可选择「使用原文」 |
 | 本地排空 | worker 补静音、调用 `inputFinished()` 并解码到没有待处理样本。收到 worker 的 `done` 后，Host 才按片段编号拼接最新文本 |
 | 整段定稿 | 需要整理时先发 `polishing`，每轮最多整理一次。Host 向客户端发送至多一个整段 `commit`，用 `reason` 标明结果，随后 `done`。空录直接结束 |
 | 取消或中断 | 撤销写入权，终止采集、双向流和在途整理。按录音 ID 隔离迟到结果。取消无需补发音频或调用整理 |
@@ -65,7 +79,7 @@ DSH 的插入范围使用 UTF-16 偏移。每个引用按一个 U+FFFC 占位，
 
 开始时截取光标两侧各最多 100 个字符及最近可见问答，合计最多 800 个 UTF-16 代码单元。这个限制只用于参考语境。完整口述单独传入，提示词只在 [cleanup.ts](../host/cleanup.ts) 维护。
 
-开始时未绑定模型就全程本地转写。界面切换触发的目录加载不改变授权。路由确实失效后继续本机识别，本轮不再补发。若已在整理则中止并保留原文。确认提供方或模型改变就结束本轮，禁止改投。请求前后都复核路由。仅接收正常结束的非空完整正文，超时、截断或请求出错都保留原转写。
+开始时未绑定模型就全程本地转写。界面切换触发的目录加载不改变授权。路由确实失效后继续本机识别，本轮不再补发或继续派发；若已在整理则中止并保留原文。确认原会话主模型改换就结束本轮；辅助偏好或整理接收方中途变化不改投当前轮。请求前后都复核绑定与原主模型。仅接收正常结束的非空完整正文，超时、截断或请求出错都保留原转写。
 
 ## 听写交互架构
 
