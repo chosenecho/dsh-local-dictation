@@ -24,7 +24,7 @@
 
 [让 AI 安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-一起听写 `0.5.2` 支持 **Windows x64** 上的 DeepSeek Harness Desktop `0.4.0-rc.1` 至 `0.4.0-rc.2`。安装依赖和首次下载语音模型需要联网。
+一起听写 `0.5.3` 支持 **Windows x64** 上的 DeepSeek Harness Desktop `0.4.0-rc.1` 至 `0.4.0-rc.2`。安装依赖和首次下载语音模型需要联网。
 
 **升级提醒**　切换会话或最小化窗口后，麦克风会继续录音。离开前如需关麦，请先点停止。升级后首次听写请核对整理模型的提供方和名称。
 

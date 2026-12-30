@@ -1,5 +1,9 @@
 # 更新记录
 
+## [0.5.3](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.5.3) · 2026-12-30
+
+- 后台听写遇到草稿或附件冲突时保留当前草稿，提示「草稿已变化」。移除「复制转写」按钮，不再留存供复制的转写副本。
+
 ## [0.5.2](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.5.2) · 2026-12-29
 
 - 新增对 DSH Desktop `0.4.0-rc.2` 的支持，继续支持 `0.4.0-rc.1`。系统要求仍为 Windows x64。
