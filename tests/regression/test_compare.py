@@ -1,7 +1,9 @@
 import copy
+import json
 import unittest
 from compare import blockers, compare, manifest
 from checks import catalog
+from run import pack_result
 from pathlib import Path
 
 
@@ -38,6 +40,18 @@ class BaselineTests(unittest.TestCase):
         self.cases.pop()
         self.assertEqual(blockers(self.diff(), allow_removal=True), ["removed"])
         self.assertEqual(blockers(self.diff(), update=True, allow_removal=True), [])
+
+    def test_pack_array_and_map_preserve_metadata(self):
+        entry = {"id": "test@0.0.0", "name": "test", "filename": "out.tgz", "integrity": "sha512-value"}
+        without_name = {k: v for k, v in entry.items() if k != "name"}
+        for value in ([entry], {"test": entry}, [without_name]):
+            self.assertEqual(pack_result(json.dumps(value), "test")[0]["integrity"], entry["integrity"])
+        for bad in ([], {}, {"other": [entry]}, {"test": [entry]}, {"test": "entry"}, {"test": {}},
+                    {"test": [entry], "other": []}, {"test@0.0.0": entry}, [entry, entry], [{}],
+                    [{"filename": "out.tgz"}], [{"name": "other", "filename": "out.tgz", "integrity": "x"}],
+                    [{**entry, "id": "other@0.0.0"}], "text"):
+            with self.subTest(bad=bad), self.assertRaises((ValueError, TypeError)):
+                pack_result(json.dumps(bad), "test")
 
     def test_changed_assertion_file(self):
         self.expected["testSources"]["test_compare.py"] = "previous"

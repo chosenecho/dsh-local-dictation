@@ -70,12 +70,12 @@
     "tests/dictation.test.mjs": "af987efc09bb5132ad3c379919c1ee99a40302598b007cfdaaa827cee6f1c9b8",
     "tests/locales.test.mjs": "d5f228452d755925935dcc47f0223496e590ae0e0ef7efecc08965149e7cb3a9",
     "tests/model-migration.test.mjs": "47a34e525f6b53237a6b8f1fcc1fc82fc423e9c2d31b2c4e01ea2af1ad268774",
-    "tests/regression/checks.py": "6915a36587082fd2bfc529f321e12a5987866910bb2c4075c1d9117cea7b635b",
+    "tests/regression/checks.py": "bbba2864936cfb3d1ea4060cc8c12660b7d450256dd320b9c78b073a97d4f12a",
     "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
     "tests/regression/entry.mjs": "5f0858f8ea2d6c14350bfecbf774cf09b674eef31e4b8e60f3367f14cd6e130f",
     "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
-    "tests/regression/run.py": "83bdd6dd115e8bcae2e46dd5e0ef6c6c3e0da4be7c23740f9eac43598d7649d8",
-    "tests/regression/test_compare.py": "efd4b1a27d89850d3b6169d60b1df14da1b924d3b8717bd109b6ce92a82e3f1f",
+    "tests/regression/run.py": "7abb658b09a12cfcea8bd0417a5a441b340bf3bd294609475883709cf936acf9",
+    "tests/regression/test_compare.py": "6fc4ce97256287fd347116c10644a0c845bfaef1d2a3ddf0e3ad542d4fe41874",
     "tests/session.test.mjs": "bbc8672016df9e3827470d9717e6eb04f19e6a863f3d9353e13e19d3e6a2bfbf"
   }
 }

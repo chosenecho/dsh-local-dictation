@@ -10,7 +10,7 @@
 
 | 要验证的部分 | 从项目根目录执行 | 能覆盖的范围 |
 | --- | --- | --- |
-| 音频队列、单轮控制器、草稿、整理请求、授权与语言字典 | `npm.cmd test` | 积压、尾帧、取消、原文优先、迟到结果、手改保护、翻译键、占位符、错误分派与市场元数据。[整理请求用例](../tests/cleanup.test.mjs) 检查原会话主模型与整理接收方分离、授权绑定与失败回退；[独立听写用例](../tests/dictation.test.mjs) 还检查恢复范围、授权、超时、窄窗状态和迟到音轨 |
+| 音频队列、单轮控制器、草稿、整理请求、授权与语言字典 | `npm.cmd test` | 积压、尾帧、取消、原文优先、迟到结果、手改保护、翻译键、占位符、错误分派、宿主同文草稿换代与市场元数据。[整理请求用例](../tests/cleanup.test.mjs) 检查原会话主模型与整理接收方分离、授权绑定与失败回退；[独立听写用例](../tests/dictation.test.mjs) 还检查恢复范围、授权、超时、窄窗状态和迟到音轨 |
 | 常驻进程 | `node --test tests/resident.test.mjs` | 预热复用、重置、故障恢复与退出。需要已下载的本地模型 |
 | 本机识别 | `npm.cmd run test:asr` | 包含常驻进程测试，另验收自适应收尾和连续识别。需要本地模型及符合[识别测试](../tests/asr.test.mjs)断言的录音，仓库不附带录音 |
 
@@ -21,18 +21,21 @@
 Windows 测试机准备 Python Playwright 和 Chromium，按上表备好本地权重及 `research/fixtures/dictation-zh-canonical.wav`。以下命令使用独立的 DSH 安装。已有对应版本时直接设置 `DSH_MODULES` 即可。
 
 ```powershell
-$lab = Join-Path $env:TEMP 'dictation-dsh-040-rc1'
-npm.cmd install --prefix $lab '@deepseek-ai/dsh@0.4.0-rc.1' '@deepseek-ai/dsh-tools@0.4.0-rc.1' '@deepseek-ai/dsh-web-app@0.4.0-rc.1'
+# 使用独立安装，不覆盖已安装的 DSH；包版本与根目录 package.json 一致。
+$lab = Join-Path $env:TEMP 'dictation-dsh-041-alpha1'
+$version = (ConvertFrom-Json (Get-Content -Raw package.json)).engines.dsh
+npm.cmd install --prefix $lab "@deepseek-ai/dsh@$version"
 $env:DSH_MODULES = Join-Path $lab 'node_modules'
-npm.cmd run test:harness
-npm.cmd run test:harness -- --en --dark --languages
-npm.cmd run test:harness -- --local --languages
-npm.cmd run test:harness -- --background
-npm.cmd run test:harness -- --background --minimize
-npm.cmd run test:harness -- --background --local
+uv run --no-project --python 3.12 --with playwright==1.61.0 --with pyyaml python tests/harness.py
+$args = @('run', '--no-project', '--python', '3.12', '--with', 'playwright==1.61.0', '--with', 'pyyaml', 'python', 'tests/harness.py', '--')
+uv @args --en --dark --languages
+uv @args --local --languages
+uv @args --background
+uv @args --background --minimize
+uv @args --background --local
 ```
 
-[测试脚本](../tests/harness.py) 默认在 DSH 依赖目录的上级创建独立目录。也可将 `DICTATION_LAB_DIR` 指向有隔离 DSH 依赖可供解析的可写测试目录。脚本用 `DICTATION_BUILD_DIR` 把构建产物写入独立测试配置，仅在测试副本中注入工作区创建、切换语言及读取快捷键名称的入口。使用 Chromium 文件回放、真实 X-ASR 和本机脚本化模型响应。授权失败和下载过程由浏览器模拟。`--dark` 同时检查深色窄窗，`--local` 不配置整理模型。脚本打印证据目录，截图可能包含测试录音的识别文字，仅用于本机验收。
+[测试脚本](../tests/harness.py) 默认在 DSH 依赖目录的上级创建独立目录。也可将 `DICTATION_LAB_DIR` 指向有隔离 DSH 依赖可供解析的可写测试目录。脚本把构建产物写入独立测试配置，仅在测试副本中注入工作区创建、切换语言及读取快捷键名称的入口。使用 Chromium 文件回放、真实 X-ASR 和本机脚本化模型响应。授权失败和下载过程由浏览器模拟。`--dark` 同时检查深色窄窗，`--local` 不配置整理模型。脚本打印证据目录，截图可能包含测试录音的识别文字，仅用于本机验收。离线验工程可执行 `uv run --no-project --python 3.12 --with pyyaml python -B tests/regression/run.py`；使用真实组件的隔离回放须准备相同版本的独立 DSH 依赖。
 
 `--background` 在独立配置中创建 A、B、C 三个会话，复验切会话、B 中按键与发送、B 停止按钮和输入框的 Esc 归属、B 页面焦点与输入框焦点下的跨会话停止、跨会话整理、返回冲突复制、A 待回填时 B 新开一轮、B 自身待回填在 A 录音期间回填（有效时恢复一次；附件增删后恢复作废并交给宿主撤销）、本会话复制/恢复按钮与另一会话录音并存（含 460px 窄窗，点击后另一轮继续 live）、B 换模型引起全局默认漂移时 A 继续录音、不改投且不向 B 的模型发送（脚本随后恢复 B 的模型选择和全局默认供后续轮次使用）、A 明确更换原会话主模型仍停止，以及页面卸载释放。`--local` 组合验证 B 的本机原文回填与内存捕获的最终本机 commit 一致、无整理请求、无恢复入口和本地冲突复制。`--minimize` 需与 `--background` 同用，改用独立 Chromium 窗口检查系统最小化的页面隐藏与后台转写增长；需要支持 `connect_over_cdp(no_defaults=True)` 的 Playwright。脚本不验证收尾中返回 A 或真实历史会话删除，隔离回放也不能替代真实桌面麦克风、真实输入法和真实整理模型。
 

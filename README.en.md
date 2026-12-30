@@ -26,7 +26,7 @@ Dictate in DeepSeek Harness (DSH) and see the transcript appear locally. When yo
 
 [Ask AI to install this plugin (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-Dictate Together `0.5.2` supports DeepSeek Harness Desktop `0.4.0-rc.1` through `0.4.0-rc.2` on **Windows x64**. Installing dependencies and downloading the speech model require internet access.
+The Dictate Together `0.5.2` PTC candidate supports DeepSeek Harness `0.4.1-alpha.1` (Cordis `4.3.1-alpha.1`) on **Windows x64**. The compatible range is declared in the [package manifest](package.json); neither a release nor the installation index has changed. Installing dependencies and downloading the speech model require internet access.
 
 **Upgrade notice** — The microphone stays on when you switch conversations or minimize the window. Click **Stop** before leaving if you want to end recording. Check the cleanup provider and model before your first recording after the upgrade.
 

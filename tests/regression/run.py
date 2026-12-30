@@ -46,6 +46,26 @@ def copy_worktree(target):
             shutil.copyfile(source, dest)
 
 
+def pack_result(output, package):
+    """Accept npm's array or package-keyed map without trusting other shapes."""
+    data = json.loads(output)
+    if isinstance(data, dict) and list(data) == [package]:
+        data = data[package]
+        if not isinstance(data, dict):
+            raise ValueError("Unexpected npm pack package metadata")
+        data = [data]
+    if not isinstance(data, list) or len(data) != 1 or not isinstance(data[0], dict):
+        raise ValueError("Unexpected npm pack result")
+    item = data[0]
+    if not all(isinstance(item.get(key), str) for key in ("filename", "integrity")):
+        raise ValueError("Unexpected npm pack metadata")
+    if item.get("name") not in (None, package):
+        raise ValueError("Unexpected npm pack package name")
+    if isinstance(item.get("id"), str) and not item["id"].startswith(package + "@"):
+        raise ValueError("Unexpected npm pack package identity")
+    return data
+
+
 def run(temp, report, args):
     work = temp / "source"
     copy_worktree(work)
@@ -109,8 +129,8 @@ def run(temp, report, args):
     if any(report["steps"].values()):
         raise RuntimeError("Failed test process, see report")
 
-    packed = json.loads(step("L2 npm pack", NPM, "pack", "--ignore-scripts", "--json",
-                             "--pack-destination", temp, capture=True))[0]
+    packed = pack_result(step("L2 npm pack", NPM, "pack", "--ignore-scripts", "--json",
+                             "--pack-destination", temp, capture=True), PACKAGE)[0]
     report["packageIntegrity"] = packed["integrity"]
     tarball = temp / packed["filename"]
     integrity = "sha512-" + base64.b64encode(hashlib.sha512(tarball.read_bytes()).digest()).decode()
