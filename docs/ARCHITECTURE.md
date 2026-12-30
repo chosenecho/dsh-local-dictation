@@ -4,7 +4,7 @@
 
 插件通过 DSH 的输入框插槽、双向流和现有模型服务完成听写。客户端采集麦克风音频并持有草稿写入权，位于同一台设备的 Host 管理识别会话和文本请求，独立进程运行 X-ASR。宿主本体无需修改。
 
-当前使用协议 v6。下文记录宿主接口、消息顺序和[听写交互架构](#听写交互架构)。客户端与 Host 必须一起升级。
+当前使用协议 v6。PTC-041 候选面向 DSH 0.4.1-alpha.1、Cordis 4.3.1-alpha.1，沿用单一原生活动插槽、客户端入口和草稿保护，不增加模式判定或模型请求。新会话由宿主选择默认 `ptc`，显式传统会话使用同一插件入口。下文记录宿主接口、消息顺序和[听写交互架构](#听写交互架构)。客户端与 Host 必须一起升级。
 
 ## 已采纳的架构决策
 
@@ -21,7 +21,7 @@
 
 [整理请求](../host/cleanup.ts) 分别绑定原会话 `primary` 与实际整理 `route`。客户端与 Host 共用[协议](../contract.ts)，版本不匹配时不发送文字。
 
-1. **声明任务。** 在 DSH `0.4.0-rc.1` 通过 `@deepseek-ai/dsh-auxiliary-model` 的 `AuxiliaryModel.bindSlot` 声明 `together-dictation-cleanup`（听写整理），默认 `auxiliary`、`lowest`。在 `cordis.patch.yml` 用 `@deepseek-ai/dsh-auxiliary-model/slot` 注册 `auxiliary-model-together-dictation-cleanup` 行，由宿主管理单项覆盖。
+1. **声明任务。** 在已验证的 DSH `0.4.1-alpha.1` 通过 `@deepseek-ai/dsh-auxiliary-model` 的 `AuxiliaryModel.bindSlot` 声明 `together-dictation-cleanup`（听写整理），默认 `auxiliary`、`lowest`。在 `cordis.patch.yml` 用 `@deepseek-ai/dsh-auxiliary-model/slot` 注册 `auxiliary-model-together-dictation-cleanup` 行，由宿主管理单项覆盖。
 2. **先选模，再授权。** Host 在开麦前以启动会话主模型调用 `slot.resolve(primary, signal)`，只解析设置和目录，不传口述或语境。自动候选都未列出时可选主模型；目录查询报错不等于候选缺失。缺少本地识别模型时，428 响应以 `X-Dictation-Route` 返回可用的提供方和模型，供[合并授权](UI.md#整理接收方)使用，不签发票据。下次启动再次核对接收方，旧确认不得用于新组合。
 3. **分别核对。** Host 在本轮内存中保存原会话 ID 与主模型供会话校验，另存实际整理 `route` 和 `configure` 供请求使用。客户端的确认必须与 Host 绑定的实际接收方匹配。不得用客户端传入的任意模型替换 Host 选择，也不得把整理接收方和原会话主模型不同误判为用户切换了会话模型。
 4. **停止后调用。** 沿用本地排空、空录、取消和单次定稿流程。请求前复核原会话、授权和已绑定的接收方。将该 `route` 与原输出上限合并，连同 `signal`、`configure` 传给 `ctx.llm.prepareCall`。不重新选模，保留现有超时、完整正文校验与写回前复核。路由失效或调用失败只保留转写，结束后释放本轮状态。
@@ -35,7 +35,7 @@
 
 | 插件入口 | 宿主接口与责任 |
 | --- | --- |
-| [插件清单](../package.json) · [Host 配置](../cordis.patch.yml) | 定义客户端入口、平台和 Host 装载方式。客户端依赖会话输入组件 |
+| [插件清单](../package.json) · [Host 配置](../cordis.patch.yml) | 定义客户端入口、平台和 Host 装载方式。客户端与会话模式解耦，沿用对原有会话输入组件的依赖 |
 | [客户端](../client/dictation.ts) · [控件](../client/controls.ts) | `slots.register` 向 `conversation.input.activity` 单槽注册，优先级 −10。`shortcuts.register` 注册 `dictation.toggle`。用 `useInput`、`locked` 判断输入状态 |
 | [草稿](../client/draft.ts) | `captureInsertion()` 捕获范围和 `draftRev`。`insertText` 写入前核对版本和预期内容，DOM Range 只负责显示 |
 | [共享协议](../contract.ts) · [Host](../host/session.ts) | `remote.$mount` 对接 `TypertRemoteService`。`dictation/listen` 绑定会话资源，`sessionQuery.observeSession` 确认会话 |

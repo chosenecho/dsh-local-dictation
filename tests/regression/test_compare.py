@@ -14,8 +14,13 @@ class RunnerTests(unittest.TestCase):
         item = dict(pkg, filename='sample-1.2.3.tgz', integrity='sha512-example')
         for data in ([item], {'sample': item}):
             self.assertEqual(pack_record(json.dumps(data), pkg), item)
+        identified = dict(item, id='sample@1.2.3')
+        self.assertEqual(pack_record(json.dumps({'sample': identified}), pkg), identified)
         for data in ([], {}, [item, item], {'other': item}, {'sample': item, 'other': item},
                      [None], [dict(item, name='other')], [dict(item, version='1.2.4')],
+                     {'sample': [item]}, {'sample': 'entry'}, 'text', [{}],
+                     [dict(item, id='other@1.2.3')], [dict(item, id='sample@1.2.4')],
+                     [dict(item, integrity=1)], [dict(item, integrity='')],
                      [dict(item, filename='../file.tgz')], [dict(item, integrity=None)]):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 pack_record(json.dumps(data), pkg)

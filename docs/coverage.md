@@ -2,7 +2,7 @@
 
 对照[产品需求](PRD.md)、[界面交互](UI.md)与[架构决策](ARCHITECTURE.md)。运行方式和两类入口见[测试与验收](testing.md)。用例名称以[本仓基线](../tests/regression/baseline.json)为准；包内入口用例由 `tests/regression/entry.mjs` 在模拟宿主中执行。
 
-L0 在干净副本检查语法、重新构建并逐字节比对客户端与服务端产物。L1 检查规则、草稿和状态。L2 用模拟宿主验证包内客户端交互，实际执行 npm pack、核对 SHA-512、安全解包后[检查清单与资源](../tests/regression/checks.py)，[加载包内入口](../tests/regression/entry.mjs)核对活动插槽、快捷键、Esc 归属以及后台听写生命周期。不调用线上服务，不打开真实 DSH 或模型。
+L0 在干净副本检查语法、重新构建并逐字节比对客户端与服务端产物。L1 检查规则、草稿和状态。L2 用模拟宿主验证包内客户端交互，实际执行 npm pack、核对 SHA-512、安全解包后[检查清单与资源](../tests/regression/checks.py)，[加载包内入口](../tests/regression/entry.mjs)核对活动插槽、快捷键、Esc 归属以及后台听写生命周期。执行器兼容 npm 11 数组和 npm 12 包名映射，并由基线负向测试覆盖异常、空项和错误包名。不调用线上服务，不打开真实 DSH 或模型。
 
 | 需求 | 可复验的用例（默认回归） | 核对重点 |
 | --- | --- | --- |

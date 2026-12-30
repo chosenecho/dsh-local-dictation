@@ -57,7 +57,10 @@ def pack_record(output, pkg):
         raise ValueError(f'npm pack must return exactly one record for {name}')
     if not isinstance(record, dict) or any(record.get(k) != pkg[k] for k in ('name', 'version')):
         raise ValueError('npm pack identity differs from the candidate')
-    if record.get('filename') != f"{name}-{pkg['version']}.tgz" or not record.get('integrity'):
+    if 'id' in record and record['id'] != f"{name}@{pkg['version']}":
+        raise ValueError('npm pack id differs from the candidate')
+    if (record.get('filename') != f"{name}-{pkg['version']}.tgz"
+            or not isinstance(record.get('integrity'), str) or not record['integrity']):
         raise ValueError('Unexpected npm pack filename or missing integrity')
     return record
 
