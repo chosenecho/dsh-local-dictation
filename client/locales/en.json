@@ -77,8 +77,5 @@
   "action.restore": "Restore transcript",
   "notice.temporary": "Approval lasts only until you restart.",
   "notice.readyTemporary": "Model ready. Click the microphone to start dictating. Approval lasts only until you restart.",
-  "action.background": "Dictating in another conversation. Click to stop",
-  "action.copy": "Copy transcript",
-  "notice.copied": "Transcript copied",
-  "error.copy": "Could not copy. Try again."
+  "action.background": "Dictating in another conversation. Click to stop"
 }

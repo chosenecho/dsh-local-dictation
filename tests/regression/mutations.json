@@ -1,0 +1,18 @@
+[
+  {
+    "id": "context-limit-801",
+    "file": "client/dictation.ts",
+    "before": "recent(chat)).slice(0,800)",
+    "after": "recent(chat)).slice(0,801)",
+    "test": "tests/regression/entry.mjs",
+    "name": "语境上限：草稿两侧与最近可见问答合计 799、800、801 个 UTF-16 代码单元"
+  },
+  {
+    "id": "context-hidden-leak",
+    "file": "client/dictation.ts",
+    "before": "if(visibility==='hidden'||!data)continue",
+    "after": "if(!data)continue",
+    "test": "tests/regression/entry.mjs",
+    "name": "语境内容过滤：隐藏问答不进入发出帧，未定稿助手与选区原文也不进入"
+  }
+]

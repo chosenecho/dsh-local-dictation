@@ -77,8 +77,5 @@
   "action.restore": "Rétablir la transcription",
   "notice.temporary": "Autorisation valable jusqu’au redémarrage.",
   "notice.readyTemporary": "Modèle prêt Autorisation valable jusqu’au redémarrage.",
-  "action.background": "Dictée dans une autre conversation. Cliquez pour arrêter",
-  "action.copy": "Copier la transcription",
-  "notice.copied": "Transcription copiée",
-  "error.copy": "Échec de la copie. Réessayez."
+  "action.background": "Dictée dans une autre conversation. Cliquez pour arrêter"
 }

@@ -29,7 +29,6 @@ Object.defineProperty(globalThis, 'navigator', {
   configurable: true,
   value: {
     mediaDevices: {getUserMedia: async () => { throw Error('getUserMedia not configured') }},
-    clipboard: {writeText: async () => {}},
   },
 })
 let captureTracks = []
@@ -321,7 +320,19 @@ function keyEvent(type, {key, target, repeat = false}) {
   Object.defineProperty(e, 'target', {value: target})
   return e
 }
-function createSessionFixture(id, {initial = '左旧右', start = initial.length, end = start, attachments = []} = {}) {
+// Chat view stand-in. DSH stores chat nodes oldest to newest; the installed
+// activity walks them backwards through useConversation to find recent Q&A.
+function userNode(text, visibility) {
+  const node = {kind: 'user', data: {content: [{type: 'text', text}]}}
+  if (visibility !== undefined) node.visibility = visibility
+  return node
+}
+function answerNode(text, visibility, status = 'settled') {
+  const node = {kind: 'assistant-step', data: {status, blocks: [{kind: 'text', text}]}}
+  if (visibility !== undefined) node.visibility = visibility
+  return node
+}
+function createSessionFixture(id, {initial = '左旧右', start = initial.length, end = start, attachments = [], chat = []} = {}) {
   const node = {nodeType: 3, data: initial, get length() { return this.data.length }}
   const editor = Object.assign(new EventTarget(), {
     isContentEditable: true, isConnected: true, childNodes: [node], focusCalls: 0,
@@ -382,9 +393,13 @@ function createSessionFixture(id, {initial = '左旧右', start = initial.length
       cursor.isCollapsed = anchorNode === focusNode && anchorOffset === focusOffset
     },
   }
+  // Each slot receives the hook for its own session; undefined chat means the
+  // conversation has no chat view yet.
+  const conversation = {views: new Map()}
+  if (chat !== null) conversation.views.set('chat', {nodes: new Map(chat.map((item, index) => ['node-' + index, item]))})
   const fixture = {
     id, node, editor, actions, card, action, anchor, sendButton, sendAttrs, sends, cursor, writes,
-    attachments, phase: 'plain', locked: false, unmounted: false, view: null,
+    attachments, phase: 'plain', locked: false, unmounted: false, view: null, conversation,
     activate() { document.activeElement = editor; currentSelection = cursor; return fixture },
     clickSend() {
       const event = new Event('click', {bubbles: true, cancelable: true})
@@ -411,6 +426,7 @@ function createSessionFixture(id, {initial = '左旧右', start = initial.length
         t: key => key, sessionId: id, locked: fixture.locked, onActiveChange: () => {},
         useInput: read => read({phase: fixture.phase, draftRev: rev, attachmentIds: fixture.attachments}),
         inputActions: actions,
+        useConversation: select => select(conversation),
       }
     },
   }
@@ -473,6 +489,15 @@ function mountSession(fixture) {
 const initialHost = {sessions: ctx.sessions, directories: ctx.modelDirectories,
   dictation: ctx.remote.dictation, fetch: globalThis.fetch, devices: navigator.mediaDevices}
 function setupDictation(t, {route = null, approvals = []} = {}) {
+  // Earlier download/consent tests delete the global to isolate themselves.
+  if (!globalThis.localStorage) Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, writable: true,
+    value: {
+      getItem: key => localStorageData.has(key) ? localStorageData.get(key) : null,
+      setItem: (key, value) => localStorageData.set(key, String(value)),
+      removeItem: key => localStorageData.delete(key),
+    },
+  })
   globalThis.CSS.highlights.clear()
   captureTracks = []
   for (const key of [...localStorageData.keys()]) localStorageData.delete(key)
@@ -684,7 +709,6 @@ test('后台听写按启动会话归属：其他会话只显示停止并停止�
   assert.equal(viewB.props.status, 'idle')
   assert.ok(!viewB.props.background)
   assert.equal(viewA.props.restore, null)
-  assert.equal(viewA.props.copy, null)
   assert.equal(state.holds, 0)
   assert.equal(A.editor.focusCalls, 0)
   assert.equal(document.activeElement, B.editor)
@@ -699,7 +723,7 @@ test('后台听写按启动会话归属：其他会话只显示停止并停止�
   await settle()
 })
 
-test('后台返回原会话：手改、同文新版本、替换附件、锁定或 sending 阶段都拒绝回填，只在原会话取回复制', async t => {
+test('后台返回原会话：手改、同文新版本、替换附件、锁定或 sending 阶段都拒绝回填，保留原稿与焦点', async t => {
   const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
   const raw = '改口含尾字'
   for (const [index, conflict] of ['handEdit', 'sameTextNewRevision', 'attachmentReplaced', 'locked', 'sendingPhase'].entries()) {
@@ -738,28 +762,15 @@ test('后台返回原会话：手改、同文新版本、替换附件、锁定�
     assert.equal(A.editor.focusCalls, 0)
     const a2 = mountSession(A)
     await settle()
-    await until(() => typeof a2.render().props.copy === 'function', 'copy action')
+    await until(() => a2.render().props.error === 'error.draftChanged', 'conflict notice')
     const viewA = a2.render()
     assert.equal(A.node.data, conflict === 'handEdit' ? '左手改右' : '左旧右')
     assert.equal(A.writes.length, 0)
     assert.equal(viewA.props.restore, null)
-    assert.equal(viewA.props.error, 'error.draftChanged')
     assert.equal(state.holds, 0)
-    assert.equal(b.render().props.copy, null)
     assert.equal(document.activeElement, B.editor)
     assert.equal(A.editor.focusCalls, 0)
 
-    let copied = null
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {writeText: async text => { copied = text }},
-    })
-    await viewA.props.copy()
-    await settle()
-    assert.equal(copied, raw)
-    const copiedView = a2.render()
-    assert.equal(copiedView.props.copy, null)
-    assert.equal(copiedView.props.error, 'notice.copied')
     assert.equal(A.node.data, conflict === 'handEdit' ? '左手改右' : '左旧右')
     assert.equal(B.node.data, '乙草稿')
     assert.equal(document.activeElement, B.editor)
@@ -846,80 +857,6 @@ test('后台返回原会话：同版本只回填一次，恢复原文与空录�
   assert.deepEqual(A.sends, {user: 0, blocked: 0, plugin: 0})
   assert.deepEqual(B.sends, {user: 0, blocked: 0, plugin: 0})
   a3.unmount()
-  b.unmount()
-  await settle()
-})
-
-test('同会话连续冲突只保留最近一次转写供复制，复制成功或页面退出后清除', async t => {
-  const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
-  const A = createSessionFixture('A')
-  const B = createSessionFixture('B', {initial: '乙草稿'})
-  B.activate()
-  const b = mountSession(B)
-  const clipboardCalls = []
-  Object.defineProperty(navigator, 'clipboard', {
-    configurable: true,
-    value: {writeText: async text => { clipboardCalls.push(text) }},
-  })
-  let instance = mountSession(A)
-  const raws = ['第一次转写', '第二次转写', '第三次转写']
-  const polished = ['整理一', '整理二', '整理三']
-  async function conflictRound(index) {
-    const raw = raws[index]
-    const {stream} = await beginDictation(state, A, instance)
-    const startFrame = stream.frames.find(frame => 'provider' in frame)
-    assert.deepEqual({provider: startFrame.provider, model: startFrame.model}, {provider: 'p', model: 'm'})
-    instance.unmount()
-    await emit(stream, {type: 'partial', segment: 0, rev: 1, text: raw})
-    await stopFrom(b.render())
-    await until(() => stream.frames.some(frame => 'stoppingAt' in frame), 'stoppingAt ' + index)
-    await until(() => stream.frames.some(frame => frame.audioEnd === true), 'audioEnd ' + index)
-    await emit(stream, {type: 'polishing', raw})
-    await emit(stream, {type: 'commit', rev: 2, text: polished[index], reason: 'polished'})
-    await until(() => stream.ended, 'stream ended ' + index)
-    A.attachments = [...A.attachments, raw]
-    const next = mountSession(A)
-    await settle()
-    await until(() => typeof next.render().props.copy === 'function', 'copy action ' + index)
-    assert.equal(A.node.data, '左旧右')
-    assert.equal(A.writes.length, 0)
-    assert.equal(A.editor.focusCalls, 0)
-    assert.equal(state.holds, 0)
-    assert.deepEqual(A.sends, {user: 0, blocked: 0, plugin: 0})
-    return next
-  }
-
-  instance = await conflictRound(0)
-  let view = instance.render()
-  assert.equal(view.props.restore, null)
-  assert.equal(view.props.error, 'error.draftChanged')
-  assert.equal(b.render().props.copy, null)
-  assert.equal(clipboardCalls.length, 0)
-
-  instance = await conflictRound(1)
-  view = instance.render()
-  assert.equal(view.props.restore, null)
-  assert.equal(view.props.error, 'error.draftChanged')
-  await view.props.copy()
-  await settle()
-  assert.deepEqual(clipboardCalls, ['第二次转写'])
-  view = instance.render()
-  assert.equal(view.props.copy, null)
-  assert.equal(view.props.error, 'notice.copied')
-  assert.equal(A.editor.focusCalls, 0)
-
-  instance = await conflictRound(2)
-  view = instance.render()
-  assert.equal(typeof view.props.copy, 'function')
-  assert.equal(clipboardCalls.length, 1)
-  capture.dispatchEvent(new Event('pagehide'))
-  await settle()
-  view = instance.render()
-  assert.equal(view.props.copy, null)
-  assert.equal(clipboardCalls.length, 1)
-  assert.equal(A.node.data, '左旧右')
-  assert.deepEqual(B.sends, {user: 0, blocked: 0, plugin: 0})
-  instance.unmount()
   b.unmount()
   await settle()
 })
@@ -1202,4 +1139,295 @@ test('Changing effort or failing to switch keeps B, confirmed main change interr
   assert.equal(sent.length, 1)
   assert.equal(sent[0].model, 'B')
   assert.equal(render().error, 'error.modelChanged')
+})
+
+// --- Context capture with per-session conversation views ---
+
+function contextDifference(actual, expected) {
+  const limit = Math.min(actual.length, expected.length)
+  for (let i = 0; i < limit; i++) if (actual.charCodeAt(i) !== expected.charCodeAt(i)) return i
+  return actual.length === expected.length ? -1 : limit
+}
+function assertContext(actual, expected, label) {
+  // Never put context or draft text in assertion messages or logs.
+  assert.equal(typeof actual, 'string', label + ': context frame missing')
+  assert.equal(actual.length, expected.length, label + ': UTF-16 length')
+  assert.equal(contextDifference(actual, expected), -1, label + ': first differing UTF-16 offset')
+}
+function assertUnchanged(fixture, text, label) {
+  assert.equal(fixture.node.data === text, true, label + ': draft text changed')
+  assert.equal(fixture.writes.length, 0, label + ': draft was written')
+  assert.deepEqual(fixture.sends, {user: 0, blocked: 0, plugin: 0}, label + ': plugin send')
+}
+function startFrame(stream, label) {
+  const frame = stream.frames.find(frame => 'provider' in frame)
+  assert.ok(frame, label + ': start frame')
+  return frame
+}
+async function endEmptyRound(view, stream, label) {
+  await stopFrom(view)
+  await until(() => stream.frames.some(frame => 'stoppingAt' in frame), label + ' stoppingAt')
+  await until(() => stream.frames.some(frame => frame.audioEnd === true), label + ' audioEnd')
+  await emit(stream, {type: 'done'})
+  await until(() => stream.ended, label + ' ended')
+  await settle()
+}
+
+test('语境上限：草稿两侧与最近可见问答合计 799、800、801 个 UTF-16 代码单元', async t => {
+  const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
+  const left = '甲'.repeat(98) + '😀' // 100 UTF-16 code units
+  const right = '𠀀' + '乙'.repeat(98) // 100 UTF-16 code units
+  const initial = left + right
+  const nearby = left + '｜' + right
+  assert.equal(left.length, 100)
+  assert.equal(right.length, 100)
+  assert.equal(nearby.length, 201)
+  const answer = '答'.repeat(299)
+  for (const userLength of [297, 298, 299]) {
+    const total = 799 + (userLength - 297)
+    const user = '问'.repeat(userLength)
+    const A = createSessionFixture('语境上限' + userLength, {
+      initial, start: 100, end: 100, chat: [userNode(user), answerNode(answer)],
+    })
+    const a = mountSession(A)
+    const {stream} = await beginDictation(state, A, a)
+    const frame = startFrame(stream, 'total ' + total)
+    const expected = (nearby + '\n' + user + '\n' + answer).slice(0, 800)
+    assert.equal(total, nearby.length + 1 + user.length + 1 + answer.length)
+    assert.equal(expected.length, Math.min(total, 800))
+    assertContext(frame.context, expected, 'total=' + total)
+    assert.equal(frame.context.length, total === 801 ? 800 : total)
+    assertUnchanged(A, initial, 'total ' + total)
+    assert.equal(state.holds, 1)
+    await endEmptyRound(a.render(), stream, 'total ' + total)
+    assert.equal(state.holds, 0)
+    a.unmount()
+    await settle()
+  }
+})
+
+test('语境内容过滤：隐藏问答不进入发出帧，未定稿助手与选区原文也不进入', async t => {
+  const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
+  const initial = '甲乙丙丁'
+  const A = createSessionFixture('隐藏过滤', {
+    initial, start: 1, end: 2,
+    chat: [
+      userNode('可见问旧'),
+      answerNode('可见答旧'),
+      answerNode('未定稿答', 'visible', 'streaming'),
+      userNode('隐藏问新', 'hidden'),
+      answerNode('隐藏答新', 'hidden'),
+    ],
+  })
+  const a = mountSession(A)
+  const {stream} = await beginDictation(state, A, a)
+  const frame = startFrame(stream, 'hidden-filter')
+  // Selection 乙 is replaced by the separator; text on both sides stays.
+  assertContext(frame.context, ('甲｜丙丁' + '\n' + '可见问旧' + '\n' + '可见答旧').slice(0, 800), 'hidden-filter')
+  for (const excluded of ['隐藏问新', '隐藏答新', '未定稿答', '乙'])
+    assert.equal(frame.context.includes(excluded), false, 'hidden or unstaged content leaked')
+  for (const included of ['可见问旧', '可见答旧'])
+    assert.equal(frame.context.includes(included), true, 'visible conversation missing')
+  assertUnchanged(A, initial, 'hidden-filter')
+  assert.equal(state.holds, 1)
+  await endEmptyRound(a.render(), stream, 'hidden-filter')
+  assert.equal(state.holds, 0)
+  a.unmount()
+  await settle()
+})
+
+test('语境跨会话隔离：其他会话的可见问答和草稿不进入发出帧', async t => {
+  const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
+  const A = createSessionFixture('会话甲', {
+    initial: '甲稿正文', start: 1, end: 1,
+    chat: [userNode('甲会话问'), answerNode('甲会话答')],
+  })
+  const B = createSessionFixture('会话乙', {
+    initial: '乙稿正文', start: 1, end: 1,
+    chat: [userNode('乙会话问'), answerNode('乙会话答')],
+  })
+  const a = mountSession(A)
+  const b = mountSession(B)
+
+  const first = await beginDictation(state, A, a)
+  const frameA = startFrame(first.stream, 'A')
+  assertContext(frameA.context, ('甲｜稿正文' + '\n' + '甲会话问' + '\n' + '甲会话答').slice(0, 800), 'A')
+  for (const leaked of ['乙会话问', '乙会话答', '乙稿正文'])
+    assert.equal(frameA.context.includes(leaked), false, 'A leaked another session')
+  assertUnchanged(A, '甲稿正文', 'A start')
+  assert.equal(B.node.data === '乙稿正文', true, 'B draft changed')
+  assert.equal(B.writes.length, 0)
+
+  B.activate()
+  assert.equal(b.render().props.background, true)
+  await endEmptyRound(b.render(), first.stream, 'A from B')
+  assert.equal(state.holds, 0)
+  assertUnchanged(A, '甲稿正文', 'A after stop')
+  assert.equal(B.node.data === '乙稿正文', true, 'B draft changed')
+  assert.equal(B.writes.length, 0)
+
+  const second = await beginDictation(state, B, b)
+  const frameB = startFrame(second.stream, 'B')
+  assertContext(frameB.context, ('乙｜稿正文' + '\n' + '乙会话问' + '\n' + '乙会话答').slice(0, 800), 'B')
+  for (const leaked of ['甲会话问', '甲会话答', '甲稿正文'])
+    assert.equal(frameB.context.includes(leaked), false, 'B leaked another session')
+  assert.equal(A.node.data === '甲稿正文', true, 'A draft changed')
+  assert.equal(A.writes.length, 0)
+  assertUnchanged(B, '乙稿正文', 'B start')
+  assert.equal(state.holds, 1)
+  await endEmptyRound(b.render(), second.stream, 'B')
+  assert.equal(state.holds, 0)
+  assertUnchanged(A, '甲稿正文', 'A after B')
+  assertUnchanged(B, '乙稿正文', 'B after stop')
+  a.unmount()
+  b.unmount()
+  await settle()
+})
+
+// --- Property test: reproducible random context samples ---
+
+const PROPERTY_VARIANTS = ['pair', 'answerOnly', 'userAfterAnswer', 'userOnly', 'unsettledOnly', 'hiddenOnly', 'empty']
+const PROPERTY_SAMPLES = 42
+function propertySeed() {
+  const raw = process.env.TEST_SEED
+  if (raw === undefined) return 0x5eed1234
+  assert.match(raw, /^(0|[1-9][0-9]*)$/, 'TEST_SEED must be a decimal uint32')
+  const seed = Number(raw)
+  assert.ok(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff, 'TEST_SEED must be a decimal uint32')
+  return seed
+}
+function propertyRandom(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let value = state
+    value = Math.imul(value ^ (value >>> 15), value | 1)
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
+  }
+}
+function randomInt(rng, max) { return Math.floor(rng() * max) }
+function randomUnits(rng, length) {
+  const alphabet = ['a', 'b', '中', '文', '演', '😀', '𠀀', '🚀']
+  let text = ''
+  while (text.length < length) {
+    let unit = alphabet[randomInt(rng, alphabet.length)]
+    if (text.length + unit.length > length) unit = 'z'
+    text += unit
+  }
+  return text
+}
+function mixedBlocks(rng, text, content) {
+  const pieces = []
+  if (text.length > 3 && rng() < 0.5) {
+    let cut = 1 + randomInt(rng, text.length - 1)
+    const code = text.charCodeAt(cut)
+    if (code >= 0xdc00 && code <= 0xdfff) cut = Math.min(text.length - 1, cut + 1)
+    if (cut > 0 && cut < text.length) pieces.push(text.slice(0, cut), text.slice(cut))
+    else pieces.push(text)
+  } else pieces.push(text)
+  const blocks = pieces.map(piece => content ? {type: 'text', text: piece} : {kind: 'text', text: piece})
+  if (rng() < 0.4) blocks.splice(randomInt(rng, blocks.length + 1), 0,
+    content ? {type: 'image', text: '非文字块不进入语境'} : {kind: 'tool', text: '非文字块不进入语境'})
+  return blocks
+}
+function olderPair(rng) {
+  return [
+    {kind: 'user', data: {content: mixedBlocks(rng, '旧问' + randomUnits(rng, 1 + randomInt(rng, 40)), true)}},
+    {kind: 'assistant-step', data: {status: 'settled', blocks: mixedBlocks(rng, '旧答' + randomUnits(rng, 1 + randomInt(rng, 40)), false)}},
+  ]
+}
+function hiddenNode(rng, kind) {
+  const text = (kind === 'user' ? '隐问' : '隐答') + randomUnits(rng, 1 + randomInt(rng, 80))
+  return kind === 'user'
+    ? {kind: 'user', visibility: 'hidden', data: {content: mixedBlocks(rng, text, true)}}
+    : {kind: 'assistant-step', visibility: 'hidden', data: {status: 'settled', blocks: mixedBlocks(rng, text, false)}}
+}
+function propertySample(rng, index) {
+  const variant = PROPERTY_VARIANTS[index % PROPERTY_VARIANTS.length]
+  const round = Math.floor(index / PROPERTY_VARIANTS.length)
+  const boundary = variant === 'pair' && round % 2 === 0
+  let user = '', answer = ''
+  let left, selected, right
+  if (boundary) {
+    left = randomUnits(rng, 100)
+    selected = round % 4 === 0 ? '' : randomUnits(rng, round)
+    right = randomUnits(rng, 100)
+    user = randomUnits(rng, 297 + ((round / 2) % 3))
+    answer = randomUnits(rng, 299)
+  } else {
+    left = randomUnits(rng, randomInt(rng, 131))
+    selected = randomUnits(rng, randomInt(rng, 9))
+    right = randomUnits(rng, randomInt(rng, 131))
+    if (variant !== 'hiddenOnly' && variant !== 'empty') {
+      user = randomUnits(rng, 1 + randomInt(rng, 320))
+      answer = randomUnits(rng, 1 + randomInt(rng, 320))
+    }
+  }
+  const initial = left + selected + right
+  const nearby = left.slice(-100) + '｜' + right.slice(0, 100)
+  const visibleUser = text => ({kind: 'user', data: {content: mixedBlocks(rng, text, true)}})
+  const visibleAnswer = (text, status = 'settled') => ({kind: 'assistant-step', data: {status, blocks: mixedBlocks(rng, text, false)}})
+  const layouts = {
+    pair: {nodes: () => [...olderPair(rng), visibleUser(user), visibleAnswer(answer)], recent: user.slice(-299) + '\n' + answer.slice(-300)},
+    answerOnly: {nodes: () => [visibleAnswer(answer)], recent: answer.slice(-300)},
+    userAfterAnswer: {nodes: () => [visibleAnswer(answer), visibleUser(user)], recent: user.slice(-299) + '\n'},
+    userOnly: {nodes: () => [...olderPair(rng), visibleUser(user)], recent: user.slice(-299) + '\n'},
+    unsettledOnly: {nodes: () => [...olderPair(rng), visibleUser(user), visibleAnswer(answer, 'streaming')], recent: user.slice(-299) + '\n'},
+    hiddenOnly: {nodes: () => [], recent: ''},
+    empty: {nodes: () => [], recent: ''},
+  }
+  const nodes = layouts[variant].nodes()
+  if (variant !== 'empty' && (variant === 'hiddenOnly' || rng() < 0.8)) {
+    if (variant === 'hiddenOnly' || rng() < 0.75) nodes.push(hiddenNode(rng, 'user'))
+    if (variant === 'hiddenOnly' || rng() < 0.75) nodes.push(hiddenNode(rng, 'answer'))
+  }
+  const chat = variant === 'empty' ? (index % 2 === 0 ? null : []) : nodes
+  const recent = layouts[variant].recent
+  const expectedContext = (nearby + '\n' + recent).slice(0, 800)
+  if (boundary) {
+    const total = nearby.length + 1 + recent.length
+    assert.equal(nearby.length, 201, 'boundary nearby length')
+    assert.equal(total, 799 + ((round / 2) % 3), 'boundary combined length')
+    assert.equal(expectedContext.length, Math.min(total, 800), 'boundary expected length')
+  }
+  return {variant, initial, start: left.length, end: left.length + selected.length, expectedContext, chat}
+}
+
+test('Property 语境截取：随机样本下只保留原会话可见内容且至多 800 个 UTF-16 单元', async t => {
+  const seed = propertySeed()
+  const rng = propertyRandom(seed)
+  const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
+  const other = createSessionFixture('P-other', {initial: '别稿', chat: [userNode('别问'), answerNode('别答')]})
+  const o = mountSession(other)
+  for (let index = 0; index < PROPERTY_SAMPLES; index++) {
+    const sample = propertySample(rng, index)
+    const label = `seed=${seed} sample=${index} variant=${sample.variant}`
+    const fixture = createSessionFixture(`P${index}A`, {
+      initial: sample.initial, start: sample.start, end: sample.end, chat: sample.chat,
+    })
+    const a = mountSession(fixture)
+    try {
+      const {stream} = await beginDictation(state, fixture, a)
+      const frame = startFrame(stream, label)
+      assertContext(frame.context, sample.expectedContext, label)
+      assert.equal(frame.context.includes('别问'), false, label + ': other session question leaked')
+      assert.equal(frame.context.includes('别答'), false, label + ': other session answer leaked')
+      assert.equal(frame.context.includes('别稿'), false, label + ': other session draft leaked')
+      assertUnchanged(fixture, sample.initial, label + ': capture')
+      assert.equal(state.holds, 1, label + ': only startup session retained')
+      await endEmptyRound(a.render(), stream, label)
+      assert.equal(state.holds, 0, label + ': retain released')
+    } catch (error) {
+      if (error && typeof error.message === 'string' && !error.message.startsWith(label))
+        error.message = label + ': ' + error.message
+      throw error
+    } finally {
+      a.unmount()
+      await settle()
+    }
+  }
+  assertUnchanged(other, '别稿', 'other session')
+  o.unmount()
+  await settle()
 })

@@ -77,8 +77,5 @@
   "action.restore": "Restaurar transcrição",
   "notice.temporary": "A autorização vale até reiniciar.",
   "notice.readyTemporary": "Modelo pronto A autorização vale até reiniciar.",
-  "action.background": "Ditando em outra conversa. Clique para parar",
-  "action.copy": "Copiar transcrição",
-  "notice.copied": "Transcrição copiada",
-  "error.copy": "Falha ao copiar. Tente novamente."
+  "action.background": "Ditando em outra conversa. Clique para parar"
 }

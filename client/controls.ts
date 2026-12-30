@@ -168,7 +168,7 @@ function Panel({t,anchor,setup,dismiss,confirm}){
    !busy&&h('button',{type:'button',className:'ds-confirm',onClick:confirm},t(action))))
 }
 
-export function Controls({t,anchor,status,error,toggle,dismiss,locked,shortcut,setup,confirm,meter,mode,original,restore,onActiveChange,background=false,copy,polishingAt}){
+export function Controls({t,anchor,status,error,toggle,dismiss,locked,shortcut,setup,confirm,meter,mode,original,restore,onActiveChange,background=false,polishingAt}){
  const [width,resize]=useState(800),[slow,delay]=useState(false),[showTip,tip]=useState(false)
  const [result,announce]=useState('')
  const idle=status==='idle',live=status==='listening',busy=status==='download'
@@ -209,7 +209,6 @@ export function Controls({t,anchor,status,error,toggle,dismiss,locked,shortcut,s
   const own=idle||background
   return h('div',{className:'ds-voice','aria-busy':!background&&(preparing||live||ending),'data-background':background?'':undefined,'data-small':small?'':undefined,'data-narrow':width<355?'':undefined},
    stage&&h('span',{className:'ds-stage','aria-hidden':true},stage),
-   own&&copy&&h('button',{className:'ds-original ds-copy',type:'button',onMouseDown:e=>e.preventDefault(),onClick:copy},t('action.copy')),
    own&&restore&&h('button',{className:'ds-original ds-restore',type:'button',onMouseDown:e=>e.preventDefault(),onClick:restore,'aria-keyshortcuts':'Control+z'},t('action.restore')),
    live&&h(Meter,{meter}),
    canKeep&&h('button',{className:'ds-original',type:'button',onMouseDown:e=>e.preventDefault(),onClick:original},t('action.original')),
