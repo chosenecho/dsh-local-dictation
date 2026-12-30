@@ -50,7 +50,7 @@ If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` 
 
 Once you start dictation in conversation A, the microphone will stay on when you switch apps, minimize the window, or open conversation B. **All dictated text goes to A’s draft. Nothing is sent as a chat message automatically.** If you want recording to end before you leave, click **Stop** first. Switching models or changing cleanup settings in B does not stop A’s recording or redirect this round to B’s model or another model. If A’s original primary model or the approved cleanup recipient can no longer be verified, only the on-device transcript is kept. Cleanup still uses the recipient approved when A started.
 
-You can type and press `Enter` to send messages in B as usual. Click **Stop** where the microphone normally appears or use your dictation shortcut to stop recording for A. Return to A to see the transcript or refined text. If the draft or its attachments have changed, choose **Copy transcript** to retrieve the text without overwriting your edits. Reloading the page or quitting DSH turns off the microphone and discards any text not yet written to the draft.
+You can type and press `Enter` to send messages in B as usual. Click **Stop** where the microphone normally appears or use your dictation shortcut to stop recording for A. Return to A to see the transcript or refined text. If the draft or its attachments have changed, your edits are kept and this round's unwritten text does not overwrite them. Reloading the page or quitting DSH turns off the microphone and discards any text not yet written to the draft.
 
 <a id="privacy-and-offline-use"></a>
 

@@ -108,7 +108,7 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
    if(closed||committed)return
    const prev=parts.get(segment)??''
    if(text===prev)return
-   // Keep the newest revision for copy even if this write is refused.
+   // Keep the newest revision even if this write is refused.
    parts.set(segment,text)
    if(!editor)return
    const old=written.get(segment)??''

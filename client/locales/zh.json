@@ -77,8 +77,5 @@
   "action.restore": "恢复原文",
   "notice.temporary": "整理授权仅在本次运行有效",
   "notice.readyTemporary": "模型已就绪，点击麦克风开始听写。整理授权仅在本次运行有效",
-  "action.background": "正在为其他会话听写，点击停止",
-  "action.copy": "复制转写",
-  "notice.copied": "已复制转写",
-  "error.copy": "复制失败，请重试"
+  "action.background": "正在为其他会话听写，点击停止"
 }
