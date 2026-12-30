@@ -40,16 +40,16 @@ export async function apply(ctx){
   const name='conversation.input.activity'
   const buttons=new Set()
   let active=null,held=false
-  const waiting=new Map(),copies=new Map(),listeners=new Set()
+  const waiting=new Map(),listeners=new Set()
   let version=0
   const subscribe=fn=>{listeners.add(fn);return ()=>listeners.delete(fn)}
   const publish=()=>{version++;for(const fn of listeners)fn()}
-  const forget=sid=>forgetSession(sid,{copies,waiting,getActive:()=>active,finish:r=>r.finish(false,'',true),publish})
+  const forget=sid=>forgetSession(sid,{waiting,getActive:()=>active,finish:r=>r.finish(false,'',true),publish})
   const offRemoved=ctx.remote.$on('api-session/removed',forget)
   function shutdown(){
    active?.finish(false,'',true)
    for(const task of waiting.values())task.hold.release()
-   waiting.clear();copies.clear()
+   waiting.clear()
   }
   window.addEventListener('pagehide',shutdown,true)
   // Keep the session's input identity through navigation, without keeping its
@@ -158,12 +158,6 @@ export async function apply(ctx){
    window.removeEventListener('keyup',release,true)
    window.removeEventListener('blur',release)
   })
-  function keepCopy(sessionId,draft){
-   const text=draft?.transcript
-   if(!text)return
-   copies.set(sessionId,text)
-   publish()
-  }
   function BackgroundGuard({useInput,restorePending,controls,pending,locked,entry,recover,owner,releaseOwner}){
    const phase=useInput(s=>s.phase)
    const revision=useInput(s=>s.draftRev)
@@ -223,21 +217,8 @@ export async function apply(ctx){
      recover(restored??null)
      notice(pending.message)
     }catch{
-     keepCopy(sessionId,pending.draft)
      notice('error.draftChanged')
     }finally{pending.hold.release()}
-   }
-   async function copy(){
-    const text=copies.get(sessionId),mounted=owner.current
-    if(!text)return
-    try{
-     await navigator.clipboard.writeText(text)
-     if(copies.get(sessionId)===text){
-      copies.delete(sessionId)
-      publish()
-      if(owner.current===mounted)notice('notice.copied')
-     }
-    }catch{if(owner.current===mounted)notice('error.copy')}
    }
    function restore(){
     if(entry?.restore())entry.editor.focus({preventScroll:true})
@@ -280,16 +261,16 @@ export async function apply(ctx){
    if(background){
     const controls={t,anchor:ref,status,error,toggle:()=>task.stopRecording(stopBudget),dismiss:()=>{},confirm:()=>{},
       locked:false,shortcut,setup:null,meter:task.meter,mode:'',original:()=>{},restore:entry?restore:null,onActiveChange,
-      background:true,polishingAt:task.polishingAt,copy:copies.has(sessionId)?copy:null}
+      background:true,polishingAt:task.polishingAt}
     return h(BackgroundView,{guarded,pending,controls,restorePending,useInput,locked,entry,recover,owner,releaseOwner})
    }
    return h(SessionView,{t,sessionId,inputActions,locked,onActiveChange,useInput,useConversation,
      ref,current,owner,trigger,entry,recover,error,notice,localStatus,set,setup,prepare,shortcut,
-     task,other,status,releaseOwner,keepCopy,copy,restore})
+     task,other,status,releaseOwner,restore})
   }
   function SessionView({t,sessionId,inputActions,locked,onActiveChange,useInput,useConversation,
    ref,current,owner,trigger,entry,recover,error,notice,localStatus,set,setup,prepare,shortcut,
-   task,other,status,releaseOwner,keepCopy,copy,restore}){
+   task,other,status,releaseOwner,restore}){
    const directory=ctx.modelDirectories.directoryFor(sessionId)
    const snapshot=()=>directory.store.getSnapshot()
    const chat=useConversation?.(s=>s.views.get('chat'))
@@ -302,7 +283,6 @@ export async function apply(ctx){
      current.current=null
      if(unmount)return
      if(ref.current?.closest('.ds-voice')?.contains(document.activeElement))editor?.focus({preventScroll:true})
-     if(message==='error.draftChanged'||message==='error.write')keepCopy(sessionId,r.draft)
      notice(message);recover(recovery??null)
     }
     r.controls=new AbortController()
@@ -365,7 +345,6 @@ export async function apply(ctx){
      }else bind(r,card,editor)
     }catch{
      if(!pending)r.finish(false,'',true)
-     keepCopy(sessionId,saved.draft)
      notice('error.draftChanged')
     }finally{pending?.hold.release()}
    }
@@ -497,9 +476,9 @@ export async function apply(ctx){
      handleFailure(r,e,issue)
     }
    }
-   return h(Controls,{t,anchor:ref,status,error,toggle:()=>toggle(),dismiss,confirm,setup,onActiveChange,
-     meter:task?.meter,mode:other?'':task?.mode,restore:entry?restore:null,original:()=>current.current?.useOriginal(),
-     background:false,polishingAt:task?.polishingAt,copy:copies.has(sessionId)?copy:null,locked:locked||phase!=='plain',shortcut})
+    return h(Controls,{t,anchor:ref,status,error,toggle:()=>toggle(),dismiss,confirm,setup,onActiveChange,
+      meter:task?.meter,mode:other?'':task?.mode,restore:entry?restore:null,original:()=>current.current?.useOriginal(),
+      background:false,polishingAt:task?.polishingAt,locked:locked||phase!=='plain',shortcut})
   }
   ctx.effect(()=>ctx.slots.inject(name,()=>ctx.slots.register({name,priority:-10,locale:id},Button)))
   ctx.effect(()=>ctx.shortcuts.register({id:'dictation.toggle',aliases,label:()=>label('shortcut.toggle'),regions:['editable','page'],modals:[],

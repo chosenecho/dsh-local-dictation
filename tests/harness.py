@@ -528,72 +528,13 @@ try:
    btn.click()
    state('idle')
    assert holds(other[0])==1
-   if '--local' in sys.argv:
-    commits=page.evaluate("sid=>(window.__dictationCommits??[]).filter(c=>c.sessionId===sid)",other[0])
-    assert commits and commits[-1]['reason']=='local'
-    expected_copy=commits[-1]['text']
-   else:
-    body=requests[-1]['messages'][-1]['content']
-    expected_copy=json.loads(body if isinstance(body,str) else body[0]['text'])['本次转写']
    page.evaluate('sid=>testSessions.change(sid)',other[0])
    show(other[0])
-   assert page.locator('.ds-copy').count()==1 and holds(other[0])==0
+   assert holds(other[0])==0
    assert ed.inner_text()=='changed'
-   show(a)
-   seed()
-   start()
-   show(other[0],True)
-   page.set_viewport_size({'width':460,'height':800})
-   page.wait_for_timeout(300)
-   assert page.locator('.ds-copy').count()==1 and page.locator('.ds-copy').is_visible()
-   assert page.locator('#dictation').get_attribute('data-state')=='listening'
-   assert page.locator('#dictation').is_visible() and page.locator('.ds-voice time').is_visible()
-   assert page.locator('.ds-voice').get_attribute('aria-busy')=='false'
-   assert page.locator('.ds-voice time').count()==1
-   page.evaluate('()=>{window.copied=0;navigator.clipboard.writeText=async text=>{window.copied=text.length}}')
-   page.locator('.ds-copy').click()
-   page.locator('.ds-copy').wait_for(state='detached')
-   assert page.evaluate('()=>window.copied')==len(expected_copy),'copied transcript length mismatch'
-   assert page.evaluate("tracks.at(-1).readyState==='live'") and holds()==1
-   assert ed.inner_text()=='changed'
-   page.set_viewport_size({'width':1200,'height':800})
-   page.wait_for_timeout(200)
-   btn.click()
-   state('idle')
    show(a)
    assert holds()==0 and not dim()
-   print('B conflict copy actionable during A recording in narrow window OK',flush=True)
-   seed()
-   start()
-   show(other[1],True)
-   page.evaluate('sid=>testSessions.change(sid)',a)
-   btn.click()
-   state('idle')
-   show(a)
-   assert ed.inner_text()=='changed'
-   # A pending copy must not hide a later, independent restore action.
-   if '--local' not in sys.argv:
-    seed()
-    start()
-    btn.click()
-    state('idle')
-    page.locator('.ds-restore').wait_for(timeout=4000)
-    assert page.locator('.ds-copy').count()==1
-   page.evaluate('()=>{navigator.clipboard.writeText=async text=>{window.copied=text.length}}')
-   page.locator('.ds-copy').click()
-   page.locator('.ds-copy').wait_for(state='detached')
-   assert page.evaluate('()=>window.copied>0')
-   assert holds()==0
-   seed()
-   start()
-   show(other[1],True)
-   page.evaluate('sid=>testSessions.cycleAttachment(sid)',a)
-   btn.click()
-   state('idle')
-   show(a)
-   assert page.locator('.ds-copy').count()==1 and holds()==0
-   page.locator('.ds-copy').click()
-   print('background button and conflicting draft OK',flush=True)
+   print('background conflict keeps user edits and releases the pending result OK',flush=True)
    seed()
    start()
    show(other[1],True)

@@ -11,7 +11,6 @@ import sys
 import tarfile
 import tempfile
 
-from checks import artifacts, verify_package
 from compare import blockers, compare, manifest
 
 HERE = Path(__file__).resolve().parent
@@ -46,27 +45,29 @@ def copy_worktree(target):
             shutil.copyfile(source, dest)
 
 
-def pack_result(output, package):
-    """Accept npm's array or package-keyed map without trusting other shapes."""
+def pack_record(output, pkg):
+    """npm 11 emits an array, npm 12 keys each record by package name."""
     data = json.loads(output)
-    if isinstance(data, dict) and list(data) == [package]:
-        data = data[package]
-        if not isinstance(data, dict):
-            raise ValueError("Unexpected npm pack package metadata")
-        data = [data]
-    if not isinstance(data, list) or len(data) != 1 or not isinstance(data[0], dict):
-        raise ValueError("Unexpected npm pack result")
-    item = data[0]
-    if not all(isinstance(item.get(key), str) for key in ("filename", "integrity")):
-        raise ValueError("Unexpected npm pack metadata")
-    if item.get("name") not in (None, package):
-        raise ValueError("Unexpected npm pack package name")
-    if isinstance(item.get("id"), str) and not item["id"].startswith(package + "@"):
-        raise ValueError("Unexpected npm pack package identity")
-    return data
+    name = pkg['name']
+    if isinstance(data, list) and len(data) == 1:
+        record = data[0]
+    elif isinstance(data, dict) and list(data) == [name]:
+        record = data[name]
+    else:
+        raise ValueError(f'npm pack must return exactly one record for {name}')
+    if not isinstance(record, dict) or any(record.get(k) != pkg[k] for k in ('name', 'version')):
+        raise ValueError('npm pack identity differs from the candidate')
+    if 'id' in record and record['id'] != f"{name}@{pkg['version']}":
+        raise ValueError('npm pack id differs from the candidate')
+    if (record.get('filename') != f"{name}-{pkg['version']}.tgz"
+            or not isinstance(record.get('integrity'), str) or not record['integrity']):
+        raise ValueError('Unexpected npm pack filename or missing integrity')
+    return record
 
 
 def run(temp, report, args):
+    from checks import artifacts, verify_package
+
     work = temp / "source"
     copy_worktree(work)
     kit = work / "tests/regression"
@@ -129,8 +130,8 @@ def run(temp, report, args):
     if any(report["steps"].values()):
         raise RuntimeError("Failed test process, see report")
 
-    packed = pack_result(step("L2 npm pack", NPM, "pack", "--ignore-scripts", "--json",
-                             "--pack-destination", temp, capture=True), PACKAGE)[0]
+    packed = pack_record(step("L2 npm pack", NPM, "pack", "--ignore-scripts", "--json",
+                              "--pack-destination", temp, capture=True), pkg)
     report["packageIntegrity"] = packed["integrity"]
     tarball = temp / packed["filename"]
     integrity = "sha512-" + base64.b64encode(hashlib.sha512(tarball.read_bytes()).digest()).decode()

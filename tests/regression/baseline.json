@@ -25,7 +25,7 @@
       "Esc 只撤回听写范围并恢复原选区，手改后拒绝写入",
       "V3 按钮上撤回不抢焦点，键盘回到同一草稿只恢复一次原选区",
       "V3 点击、新选区、移动光标、版本或范围变化、切会话均放弃旧选区",
-      "删除会话清理已释放引用的复制转写，并终止录音与待回填状态",
+      "删除会话清理待回填结果，并终止录音与待回填状态",
       "原选区只在首批有效文字到达时替换一次，空光标插入不清除相邻文字",
       "取消麦克风权限等待后，迟到的音轨立即停止",
       "后台修订按片段合并，重新挂载只替换一次，之后仍可撤回",
@@ -38,10 +38,10 @@
       "沿用旧授权，区分接收方，存储不可写时仅本次运行复用",
       "活动区统一报告忙碌状态，窄窗恢复释放普通命令，使用原文从整理起算",
       "澄清后恢复同文、发送、切会话、锁定和失去范围均不能复用旧恢复",
-      "草稿版本、身份或内容不符时禁止回填，仍可取回原转写",
+      "草稿版本、身份或内容不符时禁止回填，保留本轮转写",
       "首字前离开再返回时仍在录音，仅在返回后按原选区写入最新修订",
       "首字前离开，后台定稿和恢复原文都只改原选区一次",
-      "首批或修订拒写时最新修订仍可供复制，写入长度只随成功写回更新"
+      "首批或修订拒写时保留最新修订，写入长度只随成功写回更新"
     ],
     "tests/locales.test.mjs": [
       "every DSH locale has the same messages and placeholders",
@@ -67,15 +67,17 @@
   "testSources": {
     "tests/audio-sender.test.mjs": "3cdcdc6f4289437c4280b03439408692834e6fe96998ef9251476fccde558067",
     "tests/cleanup.test.mjs": "afbc15f3be01b0d31330cce45b0226b775ab635497914f3653f36799f7ecdcef",
-    "tests/dictation.test.mjs": "af987efc09bb5132ad3c379919c1ee99a40302598b007cfdaaa827cee6f1c9b8",
+    "tests/dictation.test.mjs": "605ce323a466865319b7df9d1fcfcd3fa5a24043a69b68d4fd25bce1d0531c56",
     "tests/locales.test.mjs": "d5f228452d755925935dcc47f0223496e590ae0e0ef7efecc08965149e7cb3a9",
     "tests/model-migration.test.mjs": "47a34e525f6b53237a6b8f1fcc1fc82fc423e9c2d31b2c4e01ea2af1ad268774",
     "tests/regression/checks.py": "bbba2864936cfb3d1ea4060cc8c12660b7d450256dd320b9c78b073a97d4f12a",
-    "tests/regression/compare.py": "22da5f55312fdda28a143cbcd7cb3e02c89cce4f71a0658a8fa513f1a2947680",
-    "tests/regression/entry.mjs": "5f0858f8ea2d6c14350bfecbf774cf09b674eef31e4b8e60f3367f14cd6e130f",
-    "tests/regression/reporter.mjs": "b5953c87e82437cd3b89abefe8e413426ecd0760f93e424a1a87de774d95e77d",
-    "tests/regression/run.py": "7abb658b09a12cfcea8bd0417a5a441b340bf3bd294609475883709cf936acf9",
-    "tests/regression/test_compare.py": "6fc4ce97256287fd347116c10644a0c845bfaef1d2a3ddf0e3ad542d4fe41874",
+    "tests/regression/compare.py": "bf4a0134fd3810a2e5a3db2c9d8e3e23bdce86ec18955ecff235efe274e65c04",
+    "tests/regression/entry.mjs": "fcb91f9da3c44f914ebec7b3fb161e93f3bb1347d8ece4dbdfa6d44c0ec107aa",
+    "tests/regression/mutations.json": "a2aba363cdb46fb610c64ecf438142bb98a9fe45fcd1f351c9308725065ef58e",
+    "tests/regression/probes.py": "e5cf2ff708c584aa23e546a7fcfde68563f309cd83bdb59f7885035fb229c0f1",
+    "tests/regression/reporter.mjs": "1272c4368ea60c34184a74b87c5a4265eea1caf0f5bb17850f15044cdba514fc",
+    "tests/regression/run.py": "6375d8b8a4874bbfb5c39196414e20ea4b4e4413148f2db35077d43a4a0953b0",
+    "tests/regression/test_compare.py": "06b0d9820b9647e20a08e8aebedbaad2851bcb41e3ef165595e9c173b675f5cd",
     "tests/session.test.mjs": "bbc8672016df9e3827470d9717e6eb04f19e6a863f3d9353e13e19d3e6a2bfbf"
   }
 }

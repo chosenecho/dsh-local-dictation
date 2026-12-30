@@ -21,6 +21,7 @@ def manifest(root, package, cases):
     for file, name in sorted(map(identity, cases)):
         grouped.setdefault(file, []).append(name)
     paths = {root / file for file in grouped}
+    paths.add(root / "tests/regression/mutations.json")
     paths.update(p for p in (root / "tests").rglob("*.mjs")
                  if p.name not in ("asr.test.mjs", "resident.test.mjs"))
     paths.update((root / "tests/regression").glob("*.py"))

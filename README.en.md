@@ -26,7 +26,7 @@ Dictate in DeepSeek Harness (DSH) and see the transcript appear locally. When yo
 
 [Ask AI to install this plugin (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-The Dictate Together `0.5.2` PTC candidate supports DeepSeek Harness `0.4.1-alpha.1` (Cordis `4.3.1-alpha.1`) on **Windows x64**. The compatible range is declared in the [package manifest](package.json); neither a release nor the installation index has changed. Installing dependencies and downloading the speech model require internet access.
+This branch builds on Dictate Together `0.5.3` and targets DeepSeek Harness `0.4.1-alpha.1` (Cordis `4.3.1-alpha.1`) on **Windows x64**. This update is unreleased. See the [package manifest](package.json) for compatibility. Installing dependencies and downloading the speech model require internet access.
 
 **Upgrade notice** — The microphone stays on when you switch conversations or minimize the window. Click **Stop** before leaving if you want to end recording. Check the cleanup provider and model before your first recording after the upgrade.
 
@@ -50,7 +50,7 @@ If refinement changed the text, choose **Restore transcript** or press `Ctrl+Z` 
 
 Once you start dictation in conversation A, the microphone will stay on when you switch apps, minimize the window, or open conversation B. **All dictated text goes to A’s draft. Nothing is sent as a chat message automatically.** If you want recording to end before you leave, click **Stop** first. Switching models or changing cleanup settings in B does not stop A’s recording or redirect this round to B’s model or another model. If A’s original primary model or the approved cleanup recipient can no longer be verified, only the on-device transcript is kept. Cleanup still uses the recipient approved when A started.
 
-You can type and press `Enter` to send messages in B as usual. Click **Stop** where the microphone normally appears or use your dictation shortcut to stop recording for A. Return to A to see the transcript or refined text. If the draft or its attachments have changed, choose **Copy transcript** to retrieve the text without overwriting your edits. Reloading the page or quitting DSH turns off the microphone and discards any text not yet written to the draft.
+You can type and press `Enter` to send messages in B as usual. Click **Stop** where the microphone normally appears or use your dictation shortcut to stop recording for A. Return to A to see the transcript or refined text. If the draft or its attachments have changed, your edits are kept and this round's unwritten text does not overwrite them. Reloading the page or quitting DSH turns off the microphone and discards any text not yet written to the draft.
 
 <a id="privacy-and-offline-use"></a>
 

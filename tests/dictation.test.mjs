@@ -279,9 +279,9 @@ test('活动区统一报告忙碌状态，窄窗恢复释放普通命令，使�
  assert.equal(expanded,false)
  render('download')
  assert.ok(expanded)
-  const background={background:true,restore:()=>{},copy:()=>{},original:()=>{}}
+  const background={background:true,restore:()=>{},original:()=>{}}
   const bgButtons=render('listening',null,background)
-  assert.ok(bgButtons.includes('action.copy')&&bgButtons.includes('action.restore'))
+  assert.ok(bgButtons.includes('action.restore'))
   assert.equal(expanded,false)
  assert.equal(lastView.props['aria-busy'],false)
  const mic=lastView.children.find(c=>c?.props?.id==='dictation')
@@ -296,8 +296,8 @@ test('活动区统一报告忙碌状态，窄窗恢复释放普通命令，使�
  assert.ok(!render('polishing',null,{...background,polishingAt:started}).includes('action.original'))
  assert.equal(expanded,false)
  assert.equal(lastView.props['aria-busy'],false)
- const idle=render('idle',()=>{}, {copy:()=>{}})
- assert.ok(idle.includes('action.copy')&&idle.includes('action.restore'))
+ const idle=render('idle',()=>{})
+ assert.ok(idle.includes('action.restore'))
  const bg=renderView('listening',null,{background:true,shortcut:'Ctrl+M'})
  assert.equal(bg.props['aria-busy'],false)
  assert.equal(bg.children.find(c=>c?.type==='button'&&c.props.id==='dictation').props['aria-label'],'action.background')
@@ -427,7 +427,7 @@ test('后台收尾超时、断麦保留已收到的文字，空录不替换选�
    else assert.equal(selection.length,0)
   }
 })
-test('首批或修订拒写时最新修订仍可供复制，写入长度只随成功写回更新',t=>{
+test('首批或修订拒写时保留最新修订，写入长度只随成功写回更新',t=>{
  const f=fixture(t)
  const insert=f.actions.insertText
  let reject=false
@@ -467,7 +467,7 @@ test('首批或修订拒写时最新修订仍可供复制，写入长度只随�
  assert.deepEqual(f.writes.at(-1),[8,8])
  assert.equal([...CSS.highlights.values()][0][0].b,1+'首批修订更新尾字!'.length)
 })
-test('草稿版本、身份或内容不符时禁止回填，仍可取回原转写',t=>{
+test('草稿版本、身份或内容不符时禁止回填，保留本轮转写',t=>{
   for(const [expected,change] of [['左旧右',f=>f.edit()],['左手改右',f=>f.node.data='左手改右'],['左旧右',f=>f.actions={...f.actions}]]){
    const f=background(t)
    f.draft.detach()
@@ -513,24 +513,22 @@ test('后台取消后返回只恢复原选区一次，迟到结果与空录不�
  assert.deepEqual(again.selection.at(-1),[again.node,1,again.node,2])
  assert.equal(again.releases.at(-1).message,'notice.noSpeech')
 })
-test('删除会话清理已释放引用的复制转写，并终止录音与待回填状态',()=>{
- const copies=new Map([['a','原转写'],['b','其他会话']])
+test('删除会话清理待回填结果，并终止录音与待回填状态',()=>{
  const waiting=new Map()
  let published=0,released=0
  const finished=[]
- assert.equal(forgetSession('a',{copies,waiting,getActive:()=>null,finish:r=>finished.push(r),publish:()=>published++}),true)
- assert.ok(!copies.has('a')&&copies.has('b'))
- assert.equal(published,1)
+ assert.equal(forgetSession('a',{waiting,getActive:()=>null,finish:r=>finished.push(r),publish:()=>published++}),false)
+ assert.equal(published,0)
  assert.equal(finished.length,0)
  waiting.set('c',{hold:{release(){released++}}})
- assert.equal(forgetSession('c',{copies,waiting,getActive:()=>null,finish:r=>finished.push(r),publish:()=>published++}),true)
+ assert.equal(forgetSession('c',{waiting,getActive:()=>null,finish:r=>finished.push(r),publish:()=>published++}),true)
  assert.ok(!waiting.has('c'))
  assert.equal(released,1)
- assert.equal(published,2)
+ assert.equal(published,1)
  const active={sessionId:'d'}
- assert.equal(forgetSession('d',{copies,waiting,getActive:()=>active,finish:r=>finished.push(r),publish:()=>published++}),false)
+ assert.equal(forgetSession('d',{waiting,getActive:()=>active,finish:r=>finished.push(r),publish:()=>published++}),false)
  assert.deepEqual(finished,[active])
- assert.equal(published,2)
+ assert.equal(published,1)
 })
 
 test('并排会话中 Esc 只处理本输入卡，不误消费另一会话的按钮与编辑器',async()=>{

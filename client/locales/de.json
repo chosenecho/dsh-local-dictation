@@ -77,8 +77,5 @@
   "action.restore": "Transkript wiederherstellen",
   "notice.temporary": "Die Zustimmung gilt nur bis zum Neustart.",
   "notice.readyTemporary": "Modell bereit Die Zustimmung gilt nur bis zum Neustart.",
-  "action.background": "Diktat in einem anderen Chat. Zum Stoppen klicken",
-  "action.copy": "Transkript kopieren",
-  "notice.copied": "Transkript kopiert",
-  "error.copy": "Kopieren fehlgeschlagen. Erneut versuchen."
+  "action.background": "Diktat in einem anderen Chat. Zum Stoppen klicken"
 }

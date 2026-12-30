@@ -77,8 +77,5 @@
   "action.restore": "原文に戻す",
   "notice.temporary": "許可は今回の起動中のみ有効です。",
   "notice.readyTemporary": "モデルの準備ができました 許可は今回の起動中のみ有効です。",
-  "action.background": "別の会話で音声入力中。クリックして停止",
-  "action.copy": "文字起こしをコピー",
-  "notice.copied": "文字起こしをコピーしました",
-  "error.copy": "コピーできませんでした。再試行してください"
+  "action.background": "別の会話で音声入力中。クリックして停止"
 }

@@ -1,10 +1,39 @@
 import copy
 import json
 import unittest
+from probes import verdict
+from run import pack_record
 from compare import blockers, compare, manifest
 from checks import catalog
-from run import pack_result
 from pathlib import Path
+
+
+class RunnerTests(unittest.TestCase):
+    def test_single_candidate_in_both_pack_formats(self):
+        pkg = dict(name='sample', version='1.2.3')
+        item = dict(pkg, filename='sample-1.2.3.tgz', integrity='sha512-example')
+        for data in ([item], {'sample': item}):
+            self.assertEqual(pack_record(json.dumps(data), pkg), item)
+        identified = dict(item, id='sample@1.2.3')
+        self.assertEqual(pack_record(json.dumps({'sample': identified}), pkg), identified)
+        for data in ([], {}, [item, item], {'other': item}, {'sample': item, 'other': item},
+                     [None], [dict(item, name='other')], [dict(item, version='1.2.4')],
+                     {'sample': [item]}, {'sample': 'entry'}, 'text', [{}],
+                     [dict(item, id='other@1.2.3')], [dict(item, id='sample@1.2.4')],
+                     [dict(item, integrity=1)], [dict(item, integrity='')],
+                     [dict(item, filename='../file.tgz')], [dict(item, integrity=None)]):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                pack_record(json.dumps(data), pkg)
+
+    def test_only_targeted_assertion_counts(self):
+        case = dict(test='one.test.mjs', name='check')
+        fail = dict(file=case['test'], name=case['name'], status='FAIL', assertion=True)
+        self.assertEqual(verdict(case, 1, [fail]), 'ASSERTION')
+        self.assertEqual(verdict(case, 0, [dict(fail, status='PASS')]), 'PASS')
+        for rows in ([], [fail, fail], [dict(fail, name='other')], [dict(fail, status='SKIP')],
+                     [dict(fail, assertion=False)], [dict(fail, file='other.test.mjs')]):
+            self.assertEqual(verdict(case, 1, rows), 'ERROR')
+        self.assertEqual(verdict(case, 2, [fail]), 'ERROR')
 
 
 class BaselineTests(unittest.TestCase):
@@ -40,18 +69,6 @@ class BaselineTests(unittest.TestCase):
         self.cases.pop()
         self.assertEqual(blockers(self.diff(), allow_removal=True), ["removed"])
         self.assertEqual(blockers(self.diff(), update=True, allow_removal=True), [])
-
-    def test_pack_array_and_map_preserve_metadata(self):
-        entry = {"id": "test@0.0.0", "name": "test", "filename": "out.tgz", "integrity": "sha512-value"}
-        without_name = {k: v for k, v in entry.items() if k != "name"}
-        for value in ([entry], {"test": entry}, [without_name]):
-            self.assertEqual(pack_result(json.dumps(value), "test")[0]["integrity"], entry["integrity"])
-        for bad in ([], {}, {"other": [entry]}, {"test": [entry]}, {"test": "entry"}, {"test": {}},
-                    {"test": [entry], "other": []}, {"test@0.0.0": entry}, [entry, entry], [{}],
-                    [{"filename": "out.tgz"}], [{"name": "other", "filename": "out.tgz", "integrity": "x"}],
-                    [{**entry, "id": "other@0.0.0"}], "text"):
-            with self.subTest(bad=bad), self.assertRaises((ValueError, TypeError)):
-                pack_result(json.dumps(bad), "test")
 
     def test_changed_assertion_file(self):
         self.expected["testSources"]["test_compare.py"] = "previous"
