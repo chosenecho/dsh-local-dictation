@@ -41,6 +41,78 @@
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGZpbGw9IiM5OENERUUiIGQ9Ik0xMiAxNGExMiAxMiAwIDAgMSAyNCAwdjZhMTIgMTIgMCAwIDEtMjQgMFoiLz48cGF0aCBmaWxsPSIjQzJFOUZEIiBkPSJNMTIgMTRhMTIgMTIgMCAwIDEgMjEuNi03LjJMMTIgMjFaIi8+PHBhdGggZmlsbD0iIzU5QTZEOSIgZD0iTTE2LjggMjkuNiAzNiAxM3Y3YTEyIDEyIDAgMCAxLTE5LjIgOS42WiIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzBFNDg3QiIgc3Ryb2tlLXdpZHRoPSIzIiBkPSJNMTggMTR2Nm02LTExdjE2bTYtMTJ2OCIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzMxODZFRSIgc3Ryb2tlLXdpZHRoPSI0IiBkPSJNNSAyMGExOSAxOSAwIDAgMCAzOCAwTTI0IDM5djVNMTYgNDRoMTYiLz48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiMzOUFFRjMiIHN0cm9rZS13aWR0aD0iNCIgZD0iTTUgMjBxMCA2LjUgNC41IDEyIi8+PC9zdmc+",
       "versions": [
         {
+          "version": "0.5.3",
+          "publishTimestamp": 1798629443,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChosenEcho/dsh-local-dictation",
+            "commit": "aa86618a7ed2f685d0f35f4d8379c1304415c5cf"
+          },
+          "engines": {
+            "dsh": ">=0.4.0-rc.1 <=0.4.0-rc.2"
+          }
+        },
+        {
+          "version": "0.5.2",
+          "publishTimestamp": 1798545627,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChosenEcho/dsh-local-dictation",
+            "commit": "179b7b5ff33932dedc4a43a6d8d561f0b23becb1"
+          },
+          "engines": {
+            "dsh": ">=0.4.0-rc.1 <=0.4.0-rc.2"
+          }
+        },
+        {
+          "version": "0.5.1",
+          "publishTimestamp": 1798517375,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChosenEcho/dsh-local-dictation",
+            "commit": "634f80bb127f5401d9fb58a0da244c7462fb510a"
+          },
+          "engines": {
+            "dsh": "0.4.0-rc.1"
+          }
+        },
+        {
+          "version": "0.5.0",
+          "publishTimestamp": 1798517203,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChosenEcho/dsh-local-dictation",
+            "commit": "c6e549c2f2aacc168d95b948b5ae3ed1d4ce222c"
+          },
+          "engines": {
+            "dsh": "0.4.0-rc.1"
+          }
+        },
+        {
+          "version": "0.4.2",
+          "publishTimestamp": 1798456064,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChosenEcho/dsh-local-dictation",
+            "commit": "6845e0f422a50e2ccc69533ff35cf1276c4b7d49"
+          },
+          "engines": {
+            "dsh": "0.4.0-rc.1"
+          }
+        },
+        {
+          "version": "0.4.1",
+          "publishTimestamp": 1798449039,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/ChosenEcho/dsh-local-dictation",
+            "commit": "e98de744976293f648b0485c1cfdf68127876379"
+          },
+          "engines": {
+            "dsh": "0.4.0-rc.1"
+          }
+        },
+        {
           "version": "0.4.0",
           "publishTimestamp": 1798385218,
           "source": {
