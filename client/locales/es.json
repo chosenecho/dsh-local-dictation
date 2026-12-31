@@ -1,4 +1,13 @@
 {
+  "mode.polish": "Nivel de revisión",
+  "hint.polish": "Elige cómo revisar el texto al terminar. Se guarda para el siguiente dictado.",
+  "mode.light": "Ligero",
+  "mode.medium": "Medio (predeterminado)",
+  "mode.heavy": "Intensivo",
+  "hint.light": "Corrige la puntuación y errores claros de reconocimiento o gramática sin cambiar tu expresión.",
+  "hint.medium": "Elimina muletillas y repeticiones y mejora la fluidez.",
+  "hint.heavy": "Agrupa las ideas y reorganiza los párrafos sin perder el sentido ni los detalles.",
+  "error.polishSave": "No se pudo guardar el nivel. Inténtalo de nuevo.",
   "shortcut.toggle": "Dictar juntos",
   "shortcut.alias": "Entrada de voz",
   "action.start": "Iniciar dictado",

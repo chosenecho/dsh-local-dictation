@@ -1,4 +1,13 @@
 {
+  "mode.polish": "Polish level",
+  "hint.polish": "Choose how to clean up text when dictation stops. Saved automatically for your next recording.",
+  "mode.light": "Light",
+  "mode.medium": "Medium (default)",
+  "mode.heavy": "Heavy",
+  "hint.light": "Fix punctuation and clear recognition or grammar errors. Keep spoken phrasing.",
+  "hint.medium": "Remove fillers and repetition and smooth out sentences.",
+  "hint.heavy": "Group related ideas and rewrite paragraphs without losing meaning or detail.",
+  "error.polishSave": "Could not save the level. Try again.",
   "shortcut.toggle": "Dictate Together",
   "shortcut.alias": "Voice input",
   "action.start": "Start dictation",

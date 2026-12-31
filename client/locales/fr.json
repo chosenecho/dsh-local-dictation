@@ -1,4 +1,13 @@
 {
+  "mode.polish": "Niveau de révision",
+  "hint.polish": "Choisissez le traitement du texte après la dictée. Le choix est enregistré pour la prochaine dictée.",
+  "mode.light": "Léger",
+  "mode.medium": "Modéré (par défaut)",
+  "mode.heavy": "Approfondi",
+  "hint.light": "Corrige la ponctuation et les erreurs manifestes de transcription ou de grammaire en gardant le style oral.",
+  "hint.medium": "Retire les hésitations et les répétitions et fluidifie les phrases.",
+  "hint.heavy": "Regroupe les idées et réorganise les paragraphes en préservant le sens et les détails.",
+  "error.polishSave": "Enregistrement impossible. Réessayez.",
   "shortcut.toggle": "Dicter ensemble",
   "shortcut.alias": "Saisie vocale",
   "action.start": "Démarrer la dictée",

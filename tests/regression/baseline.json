@@ -19,6 +19,7 @@
       "bound cleanup recipient: unlisted without event",
       "cleanup rejects a mismatched Host-resolved route and keeps the original transcript",
       "cleanup uses the bound auxiliary route and configure while checking the original primary",
+      "dictation polish levels change only the cleanup system instructions",
       "primary conversation switch aborts cleanup and never dispatches text"
     ],
     "tests/dictation.test.mjs": [
@@ -66,13 +67,13 @@
   },
   "testSources": {
     "tests/audio-sender.test.mjs": "3cdcdc6f4289437c4280b03439408692834e6fe96998ef9251476fccde558067",
-    "tests/cleanup.test.mjs": "afbc15f3be01b0d31330cce45b0226b775ab635497914f3653f36799f7ecdcef",
+    "tests/cleanup.test.mjs": "6687e44ff65bbe24ea79c2eec41b8a71710d2cc8a948b1f4a310a58ec7ea45cc",
     "tests/dictation.test.mjs": "605ce323a466865319b7df9d1fcfcd3fa5a24043a69b68d4fd25bce1d0531c56",
     "tests/locales.test.mjs": "d5f228452d755925935dcc47f0223496e590ae0e0ef7efecc08965149e7cb3a9",
     "tests/model-migration.test.mjs": "47a34e525f6b53237a6b8f1fcc1fc82fc423e9c2d31b2c4e01ea2af1ad268774",
     "tests/regression/checks.py": "bbba2864936cfb3d1ea4060cc8c12660b7d450256dd320b9c78b073a97d4f12a",
     "tests/regression/compare.py": "bf4a0134fd3810a2e5a3db2c9d8e3e23bdce86ec18955ecff235efe274e65c04",
-    "tests/regression/entry.mjs": "fcb91f9da3c44f914ebec7b3fb161e93f3bb1347d8ece4dbdfa6d44c0ec107aa",
+    "tests/regression/entry.mjs": "89623df8003a75cafd53b429404c0ce47dfa7b9ed6014bb9157830fd35eb69ee",
     "tests/regression/mutations.json": "a2aba363cdb46fb610c64ecf438142bb98a9fe45fcd1f351c9308725065ef58e",
     "tests/regression/probes.py": "e5cf2ff708c584aa23e546a7fcfde68563f309cd83bdb59f7885035fb229c0f1",
     "tests/regression/reporter.mjs": "1272c4368ea60c34184a74b87c5a4265eea1caf0f5bb17850f15044cdba514fc",

@@ -1,4 +1,13 @@
 {
+  "mode.polish": "Überarbeitungsstufe",
+  "hint.polish": "Wählen Sie die Bearbeitung nach dem Diktat. Die Auswahl wird für das nächste Diktat gespeichert.",
+  "mode.light": "Leicht",
+  "mode.medium": "Mittel (Standard)",
+  "mode.heavy": "Gründlich",
+  "hint.light": "Korrigiert Satzzeichen und klare Erkennungs- oder Grammatikfehler. Der Sprachstil bleibt erhalten.",
+  "hint.medium": "Entfernt Füllwörter und Wiederholungen und glättet Sätze.",
+  "hint.heavy": "Bündelt Gedanken und ordnet Absätze neu. Sinn und Details bleiben erhalten.",
+  "error.polishSave": "Speichern fehlgeschlagen. Versuchen Sie es erneut.",
   "shortcut.toggle": "Gemeinsam diktieren",
   "shortcut.alias": "Spracheingabe",
   "action.start": "Diktat starten",

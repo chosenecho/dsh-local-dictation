@@ -1,4 +1,13 @@
 {
+  "mode.polish": "润色档位",
+  "hint.polish": "选择停止听写后如何整理文字。自动保存，从下一轮听写生效。",
+  "mode.light": "轻度",
+  "mode.medium": "中度（默认）",
+  "mode.heavy": "重度",
+  "hint.light": "修正标点、明显的识别错误和病句，保留口语表达。",
+  "hint.medium": "去掉多余的语气词和重复，理顺句子。",
+  "hint.heavy": "归并相关要点，重新组织句子和段落，保留原意和细节。",
+  "error.polishSave": "未能保存档位，请重试。",
   "shortcut.toggle": "一起听写",
   "shortcut.alias": "语音输入",
   "action.start": "开始听写",

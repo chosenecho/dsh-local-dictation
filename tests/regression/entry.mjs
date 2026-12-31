@@ -11,7 +11,7 @@ const slots = [], locales = [], shortcuts = [], modules = []
 const remoteEvents = new Map()
 const capture = new EventTarget(), bubble = new EventTarget()
 const phase = opts => opts === true || opts?.capture ? capture : bubble
-let Button
+let Button, Settings
 globalThis.Node ??= {DOCUMENT_POSITION_FOLLOWING: 4}
 globalThis.Range = class { setStart(node, offset) { this.a = offset } setEnd(node, offset) { this.b = offset } }
 globalThis.Highlight = class extends Array {}
@@ -73,7 +73,8 @@ const ctx = {
     register(spec, render) {
       assert.equal(typeof render, 'function')
       slots.push(spec)
-      Button = render
+      if(spec.name==='plugins.bundle.config') Settings=render
+      else Button = render
     },
   },
   locale: {register: (id, dict) => locales.push({id, dict}), bind: () => key => key},
@@ -147,7 +148,8 @@ await client.apply(ctx)
 assert.deepEqual(locales.map(x => x.id), [pkg.name])
 assert.equal(remoteEvents.get('api-session/removed')?.size, 1)
 assert.deepEqual(Object.keys(locales[0].dict).sort(), 'de en es fr ja pt ru zh'.split(' '))
-assert.deepEqual(slots.map(s => [s.name, s.locale]), [['conversation.input.activity', pkg.name]])
+assert.deepEqual(slots.map(s => [s.name, s.locale]), [['plugins.bundle.config',pkg.name],['conversation.input.activity', pkg.name]])
+assert.equal(slots[0].key,pkg.name)
 const host = await installed('.')
 assert.deepEqual(shortcuts.map(s => s.id), ['dictation.toggle'])
 assert.deepEqual(shortcuts[0].defaults, {
@@ -1172,6 +1174,36 @@ async function endEmptyRound(view, stream, label) {
   await until(() => stream.ended, label + ' ended')
   await settle()
 }
+
+test('插件设置单独保存听写档位，重开后每轮启动帧带入最新选择',async t=>{
+  const state=setupDictation(t,{route:{provider:'p',model:'m'}})
+  function page(){
+    const hooks=createHooks()
+    hooks.begin();activeHooks=hooks
+    try{return Settings().props.children.filter(n=>n?.type==='label').map(n=>n.props.children[0].props)}
+    finally{activeHooks=null}
+  }
+  assert.deepEqual(page().map(x=>x.value),['light','medium','heavy'])
+  for(const level of ['medium','heavy','light','medium']){
+    assert.deepEqual(page().filter(x=>x.checked).map(x=>x.value),[level])
+    const fixture=createSessionFixture('tier-'+level,{initial:'',start:0,end:0})
+    const view=mountSession(fixture)
+    const {stream}=await beginDictation(state,fixture,view)
+    const frame=startFrame(stream,level)
+    assert.equal(frame.polishTier,level)
+    page().find(x=>x.value===({light:'medium',medium:'heavy',heavy:'light'})[level]).onChange()
+    assert.equal(frame.polishTier,level)
+    await endEmptyRound(view.render(),stream,level)
+    assertUnchanged(fixture,'',level);view.unmount();await settle()
+  }
+  t.mock.method(localStorage,'setItem',()=>{throw Error('read only')})
+  page()[0].onChange()
+  assert.equal(page()[2].checked,true)
+  localStorageData.set(pkg.name+':polishTier','invalid')
+  assert.equal(page()[1].checked,true)
+  t.mock.method(localStorage,'getItem',()=>{throw Error('unavailable')})
+  assert.equal(page()[1].checked,true)
+})
 
 test('语境上限：草稿两侧与最近可见问答合计 799、800、801 个 UTF-16 代码单元', async t => {
   const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
