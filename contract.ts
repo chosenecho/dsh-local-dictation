@@ -1,6 +1,7 @@
 import {z} from 'zod'
 import {createTypertRemoteInfo} from '@deepseek-ai/dsh-typert-protocol/remote-info'
 export const id='dsh-voice-input-together'
+export const tiers=['light','medium','heavy'] as const
 function codec(name,schema){
   return {mode:'strict',typeSymbol:id+'#'+name,create:()=>schema}
 }
@@ -20,7 +21,7 @@ export const remote=createTypertRemoteInfo({package:id,methods:{
       z.object({stoppingAt:z.number().int().positive()}),
       z.object({audioEnd:z.literal(true)}),
       z.object({useOriginal:z.literal(true)}),
-      z.object({provider:z.string().max(256),model:z.string().max(256),context:z.string().max(800)}),z.object({seq:z.number().int().positive(),pcm:z.string().min(4).max(428)})]) )},
+      z.object({provider:z.string().max(256),model:z.string().max(256),context:z.string().max(800),polishTier:z.enum(tiers).optional()}),z.object({seq:z.number().int().positive(),pcm:z.string().min(4).max(428)})]) )},
     result:codec('event',z.discriminatedUnion('type',[
       z.object({type:z.literal('ready'),protocol:z.number(),window:z.number(),route:route.optional(),primary:route.optional()}),
       z.object({type:z.literal('unavailable')}),

@@ -1,4 +1,13 @@
 {
+  "mode.polish": "音声入力の推敲レベル",
+  "hint.polish": "停止後の整え方を選びます。自動保存され、次の録音から適用されます。",
+  "mode.light": "軽め",
+  "mode.medium": "標準（既定）",
+  "mode.heavy": "しっかり",
+  "hint.light": "句読点と明らかな認識・文法の誤りだけを直し、話し方を残します。",
+  "hint.medium": "不要なつなぎ言葉や重複を省き、文を整えます。",
+  "hint.heavy": "意味と細部を保ち、関連する要点をまとめて段落を整えます。",
+  "error.polishSave": "保存できませんでした。もう一度お試しください。",
   "shortcut.toggle": "一緒に音声入力",
   "shortcut.alias": "音声入力",
   "action.start": "音声入力を開始",

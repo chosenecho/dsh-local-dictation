@@ -26,7 +26,7 @@ Dictate in DeepSeek Harness (DSH) and see the transcript appear locally. When yo
 
 [Ask AI to install this plugin (中文)](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-Dictate Together `0.5.3` supports DeepSeek Harness Desktop `0.4.0-rc.1` through `0.4.0-rc.2` on **Windows x64**. Installing dependencies and downloading the speech model require internet access.
+Dictate Together `0.6.0` supports DeepSeek Harness Desktop `0.4.0-rc.1` through `0.4.0-rc.2` on **Windows x64**. Installing dependencies and downloading the speech model require internet access.
 
 **Upgrade notice** — The microphone stays on when you switch conversations or minimize the window. Click **Stop** before leaving if you want to end recording. Check the cleanup provider and model before your first recording after the upgrade.
 
@@ -36,6 +36,8 @@ Dictate Together `0.5.3` supports DeepSeek Harness Desktop `0.4.0-rc.1` through 
 <a id="usage"></a>
 
 ## How to use it
+
+Choose a polish level under **Plugins → Dictate Together → Settings**. Light fixes punctuation and obvious mistakes while preserving your phrasing. Medium (default) removes fillers and repetitions and smooths out sentences. Heavy groups related ideas and revises paragraphs while retaining meaning and detail. Your choice is saved locally for your next recording. After you stop, the plugin cleans up the transcript once and leaves it for you to review and send.
 
 | Action | What happens |
 | --- | --- |

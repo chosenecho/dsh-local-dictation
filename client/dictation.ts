@@ -14,6 +14,7 @@ import {createElement as h,useLayoutEffect,useRef,useState,useSyncExternalStore}
 import {id,remote,protocol,stopBudget} from '../contract'
 import {makeDraft,undoTranscript} from './draft'
 import {capture} from './capture'
+import {registerPolish,readTier} from './polish'
 
 function recent(chat){
  const nodes=Array.from(chat?.nodes?.values?.()??[]).reverse()
@@ -34,6 +35,7 @@ export async function apply(ctx){
  installStyle(ctx)
  ctx.effect(()=>ctx.locale.register(id,dictionaries))
  const label=ctx.locale.bind(id)
+ registerPolish(ctx,label)
  const dispose=await ctx.remote.$mount(remote)
  ctx.on('dispose',dispose)
  await ctx.inject(['remote:dictation','slots','shortcuts','modelDirectories','sessions'],ctx=>{
@@ -127,7 +129,7 @@ export async function apply(ctx){
        return
       }
       if(!route){r.mode='mode.unavailable';publish()}
-      stream.send({provider:route?.provider??'',model:route?.model??'',context:route?context:''})
+      stream.send({provider:route?.provider??'',model:route?.model??'',context:route?context:'',polishTier:readTier()})
       if(signal.aborted)return
       const audio={send:frame=>stream.send(frame),end:()=>stream.send({audioEnd:true})}
       sender=audioSender(audio,e.window,signal,()=>r.interrupt('error.lag'))

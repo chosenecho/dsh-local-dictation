@@ -1,5 +1,9 @@
 # 更新记录
 
+## [0.6.0](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.6.0) · 2026-12-31
+
+- 在「插件 → 一起听写 → 设置」新增轻度、中度、重度三档润色，默认中度。选择保存在本机，从下一轮听写生效。
+
 ## [0.5.3](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.5.3) · 2026-12-30
 
 - 后台听写遇到草稿或附件冲突时保留当前草稿，提示「草稿已变化」。移除「复制转写」按钮，不再留存供复制的转写副本。
