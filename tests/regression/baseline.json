@@ -17,6 +17,9 @@
       "bound cleanup recipient: removed during stream",
       "bound cleanup recipient: removed then restored",
       "bound cleanup recipient: unlisted without event",
+      "cleanup preserves semantic input and model output: heavy",
+      "cleanup preserves semantic input and model output: light",
+      "cleanup preserves semantic input and model output: medium",
       "cleanup rejects a mismatched Host-resolved route and keeps the original transcript",
       "cleanup uses the bound auxiliary route and configure while checking the original primary",
       "dictation polish levels change only the cleanup system instructions",
@@ -69,7 +72,7 @@
   },
   "testSources": {
     "tests/audio-sender.test.mjs": "3cdcdc6f4289437c4280b03439408692834e6fe96998ef9251476fccde558067",
-    "tests/cleanup.test.mjs": "6687e44ff65bbe24ea79c2eec41b8a71710d2cc8a948b1f4a310a58ec7ea45cc",
+    "tests/cleanup.test.mjs": "2c492dfa32c395055ea55143cdaef665fb5aa0667ce2a827a0d1efa20ac98a5d",
     "tests/dictation.test.mjs": "dcdb4c034e574ad6493377e0f56d87494f87a4427dda1a0e4ae78a49a7c4b688",
     "tests/locales.test.mjs": "d5f228452d755925935dcc47f0223496e590ae0e0ef7efecc08965149e7cb3a9",
     "tests/model-migration.test.mjs": "47a34e525f6b53237a6b8f1fcc1fc82fc423e9c2d31b2c4e01ea2af1ad268774",

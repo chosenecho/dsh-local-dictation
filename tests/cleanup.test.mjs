@@ -78,8 +78,7 @@ test('cleanup rejects a mismatched Host-resolved route and keeps the original tr
 })
 
 // Run the built Host entry. Only the worker, model registry and input are fakes.
-for(const scenario of ['absent at start','removed then restored','model unlisted','unlisted without event','removed during stream','other provider changed']){
- test('bound cleanup recipient: '+scenario, {timeout:3000}, async t=>{
+async function listen(t,{scenario,segments=['spoken'],context='',polishTier='heavy',reply}){
   const events=new EventEmitter(),worker=new EventEmitter()
   const input=new Readable({objectMode:true,read(){}})
   t.after(()=>input.destroy())
@@ -88,7 +87,7 @@ for(const scenario of ['absent at start','removed then restored','model unlisted
    registered=false;events.emit('llm/adapters-updated')
    registered=true;events.emit('llm/adapters-updated')
   }
-  const {ctx,calls}=setup(t,{onStream:()=>{if(scenario==='removed during stream')remove()}})
+  const {ctx,calls}=setup(t,{reply,onStream:()=>{if(scenario==='removed during stream')remove()}})
   ctx.on=(name,cb)=>{events.on(name,cb);return ()=>events.off(name,cb)}
   ctx.llm.listProviders=()=>registered?[{id:'other'}]:[]
   ctx.llm.isModelInCatalog=async()=>listed
@@ -100,7 +99,7 @@ for(const scenario of ['absent at start','removed then restored','model unlisted
   worker.send=({type,id},cb)=>{
    if(type==='start')worker.emit('message',{id,type:'ready'})
    if(type==='end'){
-    worker.emit('message',{id,type:'partial',segment:0,rev:1,text:'spoken'})
+    segments.forEach((text,segment)=>worker.emit('message',{id,type:'partial',segment,rev:1,text}))
     worker.emit('message',{id,type:'done'})
    }
    cb()
@@ -111,7 +110,7 @@ for(const scenario of ['absent at start','removed then restored','model unlisted
   for await(const event of stream){
    if(event.type==='ready'){
     assert.deepEqual(event.route,registered?route:undefined)
-    input.push({provider:event.route?.provider??'',model:event.route?.model??'',context:'',polishTier:'heavy'})
+    input.push({provider:event.route?.provider??'',model:event.route?.model??'',context,polishTier})
     if(scenario==='removed then restored')remove()
     if(scenario==='unlisted without event')listed=false
     if(scenario==='model unlisted'){
@@ -123,6 +122,29 @@ for(const scenario of ['absent at start','removed then restored','model unlisted
    if(event.type==='commit')commits.push(event.text)
    assert.notEqual(event.type,'error')
   }
+  return {calls,commits,events}
+}
+
+for(const polishTier of ['light','medium','heavy']){
+ test('cleanup preserves semantic input and model output: '+polishTier,{timeout:3000},async t=>{
+  const context='常用术语 API。'.padEnd(800,'甲')
+  const segments=['嗯，先用 API。'+'逐项核对。'.repeat(160),'不对，用 ABI。不要，不要提交。保留引文「不对」。']
+  const reply='用 ABI。逐项核对。不要，不要提交。保留引文「不对」。'
+  const {calls,commits}=await listen(t,{polishTier,context,segments,reply})
+  assert.equal(calls.length,1)
+  assert.equal(calls[0].streamed.length,1)
+  const {system,messages}=calls[0].streamed[0]
+  assert.ok(system.includes('('+polishTier+')'))
+  assert.equal(messages.length,1)
+  assert.equal(messages[0].content.length,1)
+  assert.deepEqual(JSON.parse(messages[0].content[0].text),{参考语境:context,本次转写:segments.join('')})
+  assert.deepEqual(commits,[reply])
+ })
+}
+
+for(const scenario of ['absent at start','removed then restored','model unlisted','unlisted without event','removed during stream','other provider changed']){
+ test('bound cleanup recipient: '+scenario, {timeout:3000}, async t=>{
+  const {calls,commits,events}=await listen(t,{scenario})
   const success=scenario==='other provider changed',late=scenario==='removed during stream'
   assert.deepEqual(commits,[success?'cleaned':'spoken'])
    assert.equal(calls.flatMap(c=>c.streamed).length,success||late?1:0)

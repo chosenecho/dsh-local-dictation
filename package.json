@@ -1,6 +1,6 @@
 {
   "name": "dsh-voice-input-together",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Dictate in Chinese or English. The model you approve refines the text when you stop.",
   "author": "ChosenEcho",
   "license": "SEE LICENSE IN LICENSE",

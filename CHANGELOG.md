@@ -1,5 +1,10 @@
 # 更新记录
 
+## [0.6.2](https://github.com/ChosenEcho/dsh-local-dictation/compare/v0.6.1...v0.6.2) - 2027-01-01
+
+- 明确三档听写整理对改口、重复与原意的处理边界，补充完整转写和上下文传递的回归测试。
+- 本次仅更新说明和测试，转写、整理和发送行为保持不变。
+
 ## [0.6.1](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.6.1) · 2027-01-01
 
 - 仅支持 Windows x64 上的 DSH `0.4.0-rc.2`，保留三档润色和已有整理授权。
