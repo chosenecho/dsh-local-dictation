@@ -36,12 +36,12 @@ def verify_package(source, installed):
         raise ValueError("Invalid auxiliary task preference row")
     if len(entries) != 1 + len(slots):
         raise ValueError("Unexpected Cordis registration")
-    if pkg["engines"]["dsh"] != "0.4.1-alpha.1":
+    if pkg["engines"]["dsh"] != "0.4.0-rc.2":
         raise ValueError("Review host compatibility")
     for kind in ("devDependencies", "peerDependencies"):
         for name in ("@deepseek-ai/dsh-auxiliary-model", "@deepseek-ai/dsh-llm", "@deepseek-ai/dsh-typert-protocol"):
-            if pkg[kind][name] != "0.4.1-alpha.1":
-                raise ValueError("Review Alpha package range")
+            if pkg[kind][name] != "0.4.0-rc.2":
+                raise ValueError("Review RC.2 package version")
     client = pkg["dsh"]["client"]
     if client["platform"] != "web" or not client["immediately"]:
         raise ValueError("Invalid client entry")

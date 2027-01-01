@@ -787,6 +787,75 @@ test('后台返回原会话：手改、同文新版本、替换附件、锁定�
   }
 })
 
+for (const cause of ['disconnect', 'timeout', 'primary']) {
+  for (const away of [false, true]) {
+    test('整轮转写改为空后中断，原选区受保护 ' + cause + (away ? ' 后台' : ' 前台'), async t => {
+      const state = setupDictation(t)
+      const conflicts = away && cause === 'disconnect' ? ['none', 'edit', 'same', 'attachment', 'locked', 'sending'] : ['none']
+      for (const conflict of conflicts) {
+        const A = createSessionFixture('A-' + conflict, {start: 1, end: 2})
+        const B = createSessionFixture('B-' + conflict, {initial: '乙草稿'})
+        const a = mountSession(A)
+        const {stream} = await beginDictation(state, A, a)
+        await emit(stream, {type: 'partial', segment: 0, rev: 1, text: '临时'})
+        assert.equal(A.node.data, '左临时右')
+        let b
+        if (away) {
+          a.unmount()
+          B.activate()
+          b = mountSession(B)
+          assert.equal(b.render().props.background, true)
+        }
+        await emit(stream, {type: 'partial', segment: 0, rev: 2, text: ''})
+        if (cause === 'disconnect') captureTracks.at(-1).onended()
+        else if (cause === 'primary') state.modelStores.get(A.id).select({provider: 'chat', model: 'other'})
+        else {
+          const schedule = globalThis.setTimeout
+          let expire
+          const timer = t.mock.method(globalThis, 'setTimeout', (fn, ms, ...args) => {
+            if (ms !== 15000) return schedule(fn, ms, ...args)
+            expire = fn
+          })
+          try { await stopFrom((b ?? a).render()) } finally { timer.mock.restore() }
+          assert.equal(typeof expire, 'function')
+          expire()
+        }
+        await until(() => stream.ended, 'interrupted stream')
+        assert.equal(captureTracks.at(-1).readyState, 'ended')
+        if (away) {
+          assert.equal(A.node.data, '左临时右')
+          assert.equal(state.holds, 1)
+        }
+        if (conflict === 'edit') A.externalEdit('左手改右')
+        if (conflict === 'same') A.externalEdit()
+        if (conflict === 'attachment') A.attachments = ['another']
+        if (conflict === 'locked') A.locked = true
+        if (conflict === 'sending') A.phase = 'sending'
+        const view = away ? mountSession(A) : a
+        await settle()
+        const error = {disconnect: 'error.micDisconnected', timeout: 'error.finishTimeout', primary: 'error.modelChanged'}[cause]
+        assert.equal(view.render().props.error, conflict === 'none' ? error : 'error.draftChanged')
+        assert.equal(view.render().props.restore, null)
+        assert.equal(state.holds, 0)
+        const expected = conflict === 'none' ? '左旧右' : conflict === 'edit' ? '左手改右' : '左临时右'
+        assert.equal(A.node.data, expected)
+        assert.equal(A.writes.length, conflict === 'none' ? (away ? 2 : 3) : 1)
+        if (away) {
+          assert.equal(document.activeElement, B.editor)
+          assert.equal(A.editor.focusCalls, 0)
+        } else assert.deepEqual(A.cursor.sets.at(-1), [A.node, 1, A.node, 2])
+        assert.equal(B.node.data, '乙草稿')
+        assert.equal(B.writes.length, 0)
+        assert.equal(CSS.highlights.size, 0)
+        for (const card of [A, B]) assert.deepEqual(card.sends, {user: 0, blocked: 0, plugin: 0})
+        view.unmount()
+        b?.unmount()
+        await settle()
+      }
+    })
+  }
+}
+
 test('后台返回原会话：同版本只回填一次，恢复原文与空录恢复原选区', async t => {
   const state = setupDictation(t, {route: {provider: 'p', model: 'm'}})
   const A = createSessionFixture('A', {initial: '左旧右', start: 1, end: 2})

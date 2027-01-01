@@ -401,6 +401,44 @@ test('首字前离开再返回时仍在录音，仅在返回后按原选区写�
  r.finish()
  assert.equal(CSS.highlights.size,0)
 })
+test('临时转写整轮修订为空再中断时恢复原选区，迟到结果无效',async t=>{
+ for(const away of [false,true])for(const text of ['','  ']){
+  const {draft,r,attach,partial,node,selection,writes,releases,editor,chip}=background(t)
+  partial(0,'改口😀',1)
+  if(away)draft.detach()
+  partial(0,text,2)
+  r.interrupt('error.micDisconnected')
+  partial(0,'迟到',3)
+  r.accept({type:'commit',rev:4,text:'迟到',reason:'polished'})
+  if(away)attach()
+  await Promise.resolve()
+  assert.equal(node.data,'左旧右')
+  assert.equal(editor.childNodes[0].childNodes[0],chip)
+  assert.deepEqual(selection.at(-1),[node,1,node,2])
+  assert.equal(writes.length,away?2:3)
+  assert.equal(releases.length,1)
+  assert.equal(releases[0].message,'error.micDisconnected')
+  assert.equal(CSS.highlights.size,0)
+ }
+})
+test('中断时按所有片段保留有效转写，整轮为空也不能回滚同文新版本',async t=>{
+ for(const away of [false,true])for(const conflict of [false,true]){
+  const {draft,r,attach,partial,node,edit,writes,selection}=background(t)
+  partial(0,'临时',1)
+  if(away)draft.detach()
+  if(!conflict)partial(1,'保留',2)
+  partial(0,'',3)
+  if(conflict)edit()
+  const before=writes.length,shown=node.data
+  r.interrupt()
+  if(away&&conflict)assert.throws(attach,/draftChanged/)
+  else if(away)attach()
+  await Promise.resolve()
+  if(conflict)assert.equal(writes.length,before)
+  assert.equal(node.data,conflict?shown:'左保留右')
+  assert.equal(selection.length,0)
+ }
+})
 test('后台收尾超时、断麦保留已收到的文字，空录不替换选区',async t=>{
   for(const mode of ['timeout','device','empty']){
    const {draft,r,attach,partial,node,releases,selection,writes}=background(t)

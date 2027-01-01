@@ -103,6 +103,8 @@ export function makeDraft(editor,actions,span=actions.captureInsertion(),owns=()
   },
   valid(){try{checkRange();return true}catch{return false}},
   get hasText(){return !!this.transcript},
+  // A later revision can retract every segment after replacing a selection.
+  get emptySelectionRevision(){return !!original&&parts.size>0&&!this.transcript.trim()},
   nearby:initial.slice(Math.max(0,start-100),start)+'｜'+initial.slice(end,end+100),
   updatePartial({segment,text}){
    if(closed||committed)return

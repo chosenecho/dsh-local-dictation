@@ -107,7 +107,7 @@ export async function apply(ctx){
      if(signal.aborted||!conversationModel)return
      const chosen=explicitSelection()
      if(chosen&&(chosen.provider!==conversationModel.provider||chosen.model!==conversationModel.model))
-      r.finish(false,'error.modelChanged')
+      r.finish(r.restoreOnInterrupt,'error.modelChanged')
     }
     const off=directory.store.subscribe(checkPrimary)
     signal.addEventListener('abort',off,{once:true})

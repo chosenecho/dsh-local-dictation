@@ -1,5 +1,11 @@
 # 更新记录
 
+## [0.6.1](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.6.1) · 2027-01-01
+
+- 仅支持 Windows x64 上的 DSH `0.4.0-rc.2`，保留三档润色和已有整理授权。
+
+- 修复临时转写替换选区后又变空，断麦、收尾超时或更换原会话主模型可能丢失原选中文字的问题。离开后再回来会先核对草稿和附件，保留期间的手改。
+
 ## [0.6.0](https://github.com/ChosenEcho/dsh-local-dictation/releases/tag/v0.6.0) · 2026-12-31
 
 - 在「插件 → 一起听写 → 设置」新增轻度、中度、重度三档润色，默认中度。选择保存在本机，从下一轮听写生效。

@@ -68,9 +68,13 @@ export class Session {
   catch{message='error.draftChanged'}
   this.finish(false,message)
  }
+ get restoreOnInterrupt(){
+  return !this.raw&&this.draft?.emptySelectionRevision===true
+ }
  interrupt(message='error.interrupted'){
   if(this.signal.aborted)return
   if(this.raw)return this.commit(this.raw,'notice.original')
+  if(this.restoreOnInterrupt)return this.finish(true,message)
   this.finish(false,this.draft?.hasText?{key:'notice.kept',reason:message}:message)
  }
  finish(undo=false,message='',unmount=false){

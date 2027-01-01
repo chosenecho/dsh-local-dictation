@@ -22,7 +22,7 @@ Windows 测试机准备 Python Playwright 和 Chromium，按上表备好本地�
 
 ```powershell
 # 使用独立安装，不覆盖已安装的 DSH；包版本与根目录 package.json 一致。
-$lab = Join-Path $env:TEMP 'dictation-dsh-041-alpha1'
+$lab = Join-Path $env:TEMP 'dictation-dsh-040-rc2'
 $version = (ConvertFrom-Json (Get-Content -Raw package.json)).engines.dsh
 npm.cmd install --prefix $lab "@deepseek-ai/dsh@$version"
 $env:DSH_MODULES = Join-Path $lab 'node_modules'
